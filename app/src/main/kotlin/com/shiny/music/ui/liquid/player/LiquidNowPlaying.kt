@@ -602,7 +602,85 @@ private fun NowPlaying(
     }
 
     val containerCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { containerCoords[0] = it }) {
+    var stageSwipeOffset by remember { mutableFloatStateOf(0f) }
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer { translationY = stageSwipeOffset }
+            .pointerInput(mode, controlsEnabled, canSkipPrevious, canSkipNext, metadata?.id) {
+                if (mode != NowPlayingMode.Stage || !controlsEnabled) return@pointerInput
+                val screenHeight = size.height.toFloat()
+                val velocityTracker = VelocityTracker()
+                var tracking = false
+                detectVerticalDragGestures(
+                    onDragStart = {
+                        tracking = true
+                        velocityTracker.resetTracking()
+                    },
+                    onVerticalDrag = { change, dragAmount ->
+                        if (!tracking) return@detectVerticalDragGestures
+                        velocityTracker.addPointerInputChange(change)
+                        change.consume()
+                        stageSwipeOffset = (stageSwipeOffset + dragAmount).coerceIn(-screenHeight, screenHeight)
+                    },
+                    onDragCancel = {
+                        tracking = false
+                        scope.launch {
+                            Animatable(stageSwipeOffset).animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 420f)) {
+                                stageSwipeOffset = value
+                            }
+                        }
+                    },
+                    onDragEnd = {
+                        tracking = false
+                        val velocityY = velocityTracker.calculateVelocity().y
+                        velocityTracker.resetTracking()
+                        val distance = stageSwipeOffset
+                        val threshold = screenHeight * 0.16f
+                        val swipeUp = distance < -threshold || (kotlin.math.abs(distance) <= threshold && velocityY < -900f)
+                        val swipeDown = distance > threshold || (kotlin.math.abs(distance) <= threshold && velocityY > 900f)
+                        val goNext = swipeUp && canSkipNext
+                        val goPrevious = swipeDown && canSkipPrevious
+                        scope.launch {
+                            if (!goNext && !goPrevious) {
+                                Animatable(stageSwipeOffset).animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 420f)) {
+                                    stageSwipeOffset = value
+                                }
+                                return@launch
+                            }
+                            val outgoingTarget = if (goNext) -screenHeight else screenHeight
+                            Animatable(stageSwipeOffset).animateTo(outgoingTarget, tween(150)) {
+                                stageSwipeOffset = value
+                            }
+                            val previousMediaIndex = playerConnection.currentMediaItemIndex.value
+                            if (goNext) playerConnection.seekToNext() else playerConnection.seekToPrevious()
+                            val changed = kotlinx.coroutines.withTimeoutOrNull(1800L) {
+                                playerConnection.currentMediaItemIndex.first { it != previousMediaIndex }
+                            } != null
+                            if (changed) {
+                                val incomingStart = -outgoingTarget
+                                stageSwipeOffset = incomingStart
+                                Animatable(incomingStart).animateTo(0f, spring(dampingRatio = 0.78f, stiffness = 360f)) {
+                                    stageSwipeOffset = value
+                                }
+                            } else {
+                                Animatable(stageSwipeOffset).animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 420f)) {
+                                    stageSwipeOffset = value
+                                }
+                            }
+                        }
+                    },
+                )
+            }
+            .pointerInput(mode, controlsEnabled) {
+                detectTapGestures(
+                    onTap = {
+                        if (controlsEnabled) playerConnection.togglePlayPause()
+                    },
+                )
+            }
+            .onGloballyPositioned { containerCoords[0] = it },
+    ) {
         val topInset = WindowInsets.statusBars.union(WindowInsets.displayCutout.only(WindowInsetsSides.Top)).asPaddingValues().calculateTopPadding()
         val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val width = maxWidth
@@ -735,8 +813,6 @@ private fun NowPlaying(
                     glowStrength = glowStrength,
                     liked = liked,
                     isPlaying = isPlaying,
-                    canSkipPrevious = canSkipPrevious,
-                    canSkipNext = canSkipNext,
                     controlsEnabled = controlsEnabled,
                     mode = mode,
                     onMode = { mode = it },
@@ -755,9 +831,6 @@ private fun NowPlaying(
                         }
                     },
                     onOutput = { showOutputSheet = true },
-                    onPrevious = { playerConnection.seekToPrevious() },
-                    onPlayPause = { playerConnection.togglePlayPause() },
-                    onNext = { playerConnection.seekToNext() },
                     lyricsPane = { padding ->
                         LiquidLyricsPane(
                             metadata = metadata,
@@ -948,7 +1021,6 @@ private fun NowPlaying(
                     onClick = { mode = NowPlayingMode.Stage },
                     isPlaying = isPlaying,
                     // the soft look's full lyrics hide the transport, so the header carries play/pause there too
-                    onPlayPause = if ((mode == NowPlayingMode.Queue || (appearance.softPlayer && mode == NowPlayingMode.Lyrics)) && controlsEnabled) ({ playerConnection.togglePlayPause() }) else null,
                     modifier = Modifier
                         .padding(top = headerTop)
                         .padding(horizontal = 20.dp)
@@ -1157,15 +1229,6 @@ private fun NowPlaying(
                         }
                         Spacer(Modifier.height(if (appearance.softPlayer) 16.dp else 20.dp))
                         if (appearance.softPlayer) Spacer(Modifier.weight(1f))
-                        LiquidTransport(
-                            isPlaying = isPlaying,
-                            canSkipPrevious = canSkipPrevious,
-                            canSkipNext = canSkipNext,
-                            onPrevious = { playerConnection.seekToPrevious() },
-                            onPlayPause = { playerConnection.togglePlayPause() },
-                            onNext = { playerConnection.seekToNext() },
-                            enabled = controlsEnabled,
-                        )
                         if (showVolume && !appearance.softPlayer) {
                             Spacer(Modifier.height(18.dp))
                             LiquidVolumeSlider()
