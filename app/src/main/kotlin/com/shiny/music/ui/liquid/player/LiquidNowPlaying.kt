@@ -653,7 +653,7 @@ private fun NowPlaying(
                                 stageSwipeOffset = value
                             }
                             val previousMediaIndex = playerConnection.currentMediaItemIndex.value
-                            if (goNext) playerConnection.seekToNext() else playerConnection.seekToPrevious()
+                            if (goNext) playerConnection.seekToNext() else playerConnection.seekToPreviousItem(keepPaused = false)
                             val changed = kotlinx.coroutines.withTimeoutOrNull(1800L) {
                                 playerConnection.currentMediaItemIndex.first { it != previousMediaIndex }
                             } != null
