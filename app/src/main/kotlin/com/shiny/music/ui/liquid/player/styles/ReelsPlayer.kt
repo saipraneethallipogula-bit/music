@@ -215,6 +215,9 @@ internal fun ReelsPlayer(
     BackHandler(enabled = sheet.isExpanded && queueOpen) { queueOpen = false }
     BackHandler(enabled = sheet.isExpanded && lyricsOpen) { lyricsOpen = false }
     BackHandler(enabled = sheet.isExpanded && cropMode) { cropMode = false }
+    BackHandler(
+        enabled = sheet.isExpanded && !queueOpen && !lyricsOpen && !cropMode && SongVideoState.view != VideoView.Full,
+    ) { sheet.collapseSoft() }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalLiquidBackdrop provides playerBackdrop) {
     Box(Modifier.fillMaxSize().layerBackdrop(playerBackdrop)) {
@@ -550,6 +553,13 @@ internal fun ReelsPlayer(
                 }
                 Spacer(Modifier.width(8.dp))
                 StageGlassButton(
+                    icon = LiquidIcons.Output,
+                    label = "Audio output",
+                    iconSize = 21.dp,
+                    onClick = { showOutputSheet = true },
+                )
+                Spacer(Modifier.width(4.dp))
+                StageGlassButton(
                     icon = ImageVector.vectorResource(R.drawable.radio),
                     label = "Start radio",
                     iconSize = 21.dp,
@@ -571,13 +581,6 @@ internal fun ReelsPlayer(
                             VideoView.Full -> VideoView.Off
                         }
                     },
-                )
-                Spacer(Modifier.width(4.dp))
-                StageGlassButton(
-                    icon = LiquidIcons.Output,
-                    label = "Audio output",
-                    iconSize = 21.dp,
-                    onClick = { showOutputSheet = true },
                 )
             }
         }
