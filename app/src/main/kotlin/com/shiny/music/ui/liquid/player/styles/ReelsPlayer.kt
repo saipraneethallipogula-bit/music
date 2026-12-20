@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -46,6 +47,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,6 +78,7 @@ import com.shiny.music.ui.menu.PlayerMenu
 import com.shiny.music.ui.liquid.together.LocalTogether
 import com.shiny.music.artwork.ArtworkMatcher
 import com.shiny.music.utils.rememberPreference
+import androidx.datastore.preferences.core.floatPreferencesKey
 import com.shiny.music.ui.utils.resize
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -111,6 +115,24 @@ internal fun ReelsPlayer(
 
     val artworkUrl = metadata?.thumbnailUrl
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    val cropXKey = remember(metadata?.id) {
+        floatPreferencesKey("reelsCropX_${metadata?.id ?: "unknown"}")
+    }
+    val cropYKey = remember(metadata?.id) {
+        floatPreferencesKey("reelsCropY_${metadata?.id ?: "unknown"}")
+    }
+    var savedCropX by rememberPreference(cropXKey, 0f)
+    var savedCropY by rememberPreference(cropYKey, 0f)
+    var cropX by remember(metadata?.id) { mutableFloatStateOf(savedCropX) }
+    var cropY by remember(metadata?.id) { mutableFloatStateOf(savedCropY) }
+    var cropMode by remember(metadata?.id) { mutableStateOf(false) }
+    LaunchedEffect(metadata?.id, savedCropX, savedCropY) {
+        if (!cropMode) {
+            cropX = savedCropX
+            cropY = savedCropY
+        }
+    }
 
     // Match the full-screen artwork resolution used by Shiny's original Now Playing stage.
     val screenPx = remember(context) {
@@ -164,6 +186,7 @@ internal fun ReelsPlayer(
     BackHandler(enabled = sheet.isExpanded && queueOpen) { queueOpen = false }
     BackHandler(enabled = sheet.isExpanded && lyricsOpen) { lyricsOpen = false }
     BackHandler(enabled = sheet.isExpanded && cropMode) { cropMode = false }
+    BackHandler(enabled = sheet.isExpanded && cropMode) { cropMode = false }
 
     Box(Modifier.fillMaxSize()) {
         NowPlayingBackground(
@@ -207,8 +230,38 @@ internal fun ReelsPlayer(
             contentDescription = metadata?.title?.let { "$it artwork" },
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { translationY = dragOffset.value }
-                .pointerInput(controlsEnabled, canSwipePrevious, canSwipeNext, metadata?.id) {
+                .graphicsLayer {
+                    val zoom = if (cropMode || cropX != 0f || cropY != 0f) 1.2f else 1f
+                    scaleX = zoom
+                    scaleY = zoom
+                    translationX = cropX * size.width
+                    translationY = dragOffset.value + cropY * size.height
+                }
+                .pointerInput(metadata?.id) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = {
+                            cropMode = true
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        },
+                        onDrag = { change, amount ->
+                            change.consume()
+                            cropX = (cropX + amount.x / size.width * 0.45f).coerceIn(-0.10f, 0.10f)
+                            cropY = (cropY + amount.y / size.height * 0.45f).coerceIn(-0.10f, 0.10f)
+                        },
+                        onDragEnd = {
+                            savedCropX = cropX
+                            savedCropY = cropY
+                            cropMode = false
+                        },
+                        onDragCancel = {
+                            savedCropX = cropX
+                            savedCropY = cropY
+                            cropMode = false
+                        },
+                    )
+                }
+                .pointerInput(controlsEnabled, canSwipePrevious, canSwipeNext, metadata?.id, cropMode) {
+                    if (cropMode) return@pointerInput
                     dragHeightPx = size.height.toFloat().coerceAtLeast(1f)
                     detectVerticalDragGestures(
                         onVerticalDrag = { change, amount ->
@@ -242,7 +295,8 @@ internal fun ReelsPlayer(
                         },
                     )
                 }
-                .pointerInput(controlsEnabled, metadata?.id) {
+                .pointerInput(controlsEnabled, metadata?.id, cropMode) {
+                    if (cropMode) return@pointerInput
                     detectTapGestures(
                         onTap = {
                             if (controlsEnabled) playerConnection.togglePlayPause()
@@ -252,6 +306,23 @@ internal fun ReelsPlayer(
         )
 
         // Top scrim: preserves contrast for the close and menu controls.
+        if (cropMode) {
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 20.dp)
+                    .background(Color.Black.copy(alpha = 0.48f), androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                Text(
+                    text = "Adjust artwork framing",
+                    color = Color.White,
+                    style = PlayerType.stageArtist,
+                )
+            }
+        }
+
         Box(
             Modifier
                 .align(Alignment.TopCenter)
@@ -282,7 +353,7 @@ internal fun ReelsPlayer(
         )
 
         // Three-line lyrics preview, placed in the upper half of the artwork.
-        if (!lyricsOpen) {
+        if (!lyricsOpen && !cropMode) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -304,7 +375,7 @@ internal fun ReelsPlayer(
             }
         }
 
-        Row(
+        if (!cropMode) Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
@@ -336,7 +407,7 @@ internal fun ReelsPlayer(
             )
         }
 
-        Column(
+        if (!cropMode) Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
@@ -422,7 +493,7 @@ internal fun ReelsPlayer(
             }
         }
 
-        if (lyricsOpen) {
+        if (lyricsOpen && !cropMode) {
             Box(
                 Modifier
                     .fillMaxSize()
@@ -457,7 +528,7 @@ internal fun ReelsPlayer(
             }
         }
 
-        if (queueOpen) {
+        if (queueOpen && !cropMode) {
             Box(
                 Modifier
                     .fillMaxSize()
@@ -483,7 +554,7 @@ internal fun ReelsPlayer(
         }
     }
 
-    if (showOutputSheet) {
+    if (showOutputSheet && !cropMode) {
         AudioDeviceBottomSheet(onDismiss = { showOutputSheet = false })
     }
 }
