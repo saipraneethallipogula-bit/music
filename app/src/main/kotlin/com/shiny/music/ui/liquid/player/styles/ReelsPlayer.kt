@@ -443,21 +443,39 @@ internal fun ReelsPlayer(
                 iconSize = 24.dp,
                 onClick = { sheet.collapseSoft() },
             )
-            StageGlassButton(
-                icon = Icons.Rounded.MoreHoriz,
-                label = "More options",
-                iconSize = 23.dp,
-                onClick = {
-                    menuState.show {
-                        PlayerMenu(
-                            mediaMetadata = metadata,
-                            navController = navController,
-                            playerBottomSheetState = sheet,
-                            onDismiss = menuState::dismiss,
-                        )
-                    }
-                },
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StageGlassButton(
+                    icon = Icons.Rounded.VideoLibrary,
+                    label = when (SongVideoState.view) {
+                        VideoView.Off -> "Show video"
+                        VideoView.Inline -> "Hide video"
+                        VideoView.Full -> "Hide video"
+                    },
+                    iconSize = 21.dp,
+                    onClick = {
+                        SongVideoState.view = when (SongVideoState.view) {
+                            VideoView.Off -> VideoView.Inline
+                            VideoView.Inline -> VideoView.Off
+                            VideoView.Full -> VideoView.Off
+                        }
+                    },
+                )
+                StageGlassButton(
+                    icon = Icons.Rounded.MoreHoriz,
+                    label = "More options",
+                    iconSize = 23.dp,
+                    onClick = {
+                        menuState.show {
+                            PlayerMenu(
+                                mediaMetadata = metadata,
+                                navController = navController,
+                                playerBottomSheetState = sheet,
+                                onDismiss = menuState::dismiss,
+                            )
+                        }
+                    },
+                )
+            }
         }
 
         if (!cropMode && togetherState.isLive && together != null) {
@@ -564,23 +582,6 @@ internal fun ReelsPlayer(
                     label = "Start radio",
                     iconSize = 21.dp,
                     onClick = { if (controlsEnabled) playerConnection.startRadioSeamlessly() },
-                )
-                Spacer(Modifier.width(4.dp))
-                StageGlassButton(
-                    icon = Icons.Rounded.VideoLibrary,
-                    label = when (SongVideoState.view) {
-                        VideoView.Off -> "Show video"
-                        VideoView.Inline -> "Hide video"
-                        VideoView.Full -> "Hide video"
-                    },
-                    iconSize = 21.dp,
-                    onClick = {
-                        SongVideoState.view = when (SongVideoState.view) {
-                            VideoView.Off -> VideoView.Inline
-                            VideoView.Inline -> VideoView.Off
-                            VideoView.Full -> VideoView.Off
-                        }
-                    },
                 )
             }
         }
