@@ -163,6 +163,7 @@ internal fun ReelsPlayer(
     var lyricsOpen by remember { mutableStateOf(false) }
     BackHandler(enabled = sheet.isExpanded && queueOpen) { queueOpen = false }
     BackHandler(enabled = sheet.isExpanded && lyricsOpen) { lyricsOpen = false }
+    BackHandler(enabled = sheet.isExpanded && cropMode) { cropMode = false }
 
     Box(Modifier.fillMaxSize()) {
         NowPlayingBackground(
