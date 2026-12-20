@@ -873,7 +873,7 @@ fun LiquidOnboarding(
                     contentAlignment = Alignment.Center) {
                     val portraits = suggested.filter { !it.thumbnailUrl.isNullOrBlank() }.take(3)
                     if (portraits.isEmpty()) {
-                        Icon(painterResource(R.drawable.ic_launcher_nobg), null, Modifier.size(136.dp), tint = colors.label)
+                        Icon(painterResource(R.mipmap.ic_launcher_foreground), null, Modifier.size(136.dp), tint = colors.label)
                     }
                     portraits.forEachIndexed { index, artist ->
                         val position = when (portraits.size) { 1 -> 0; 2 -> index * 2 - 1; else -> listOf(-1, 1, 0)[index] }
@@ -1149,7 +1149,7 @@ fun LiquidOnboarding(
 
         // Animated winged Shiny emblem rendered sharp from center to exact Home top-left slot.
         Icon(
-            painter = painterResource(R.drawable.ic_launcher_nobg),
+            painter = painterResource(R.mipmap.ic_launcher_foreground),
             contentDescription = stringResource(R.string.liquid_home),
             tint = colors.label,
             modifier = Modifier
