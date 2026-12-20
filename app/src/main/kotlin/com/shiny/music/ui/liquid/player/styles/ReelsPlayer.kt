@@ -281,21 +281,26 @@ internal fun ReelsPlayer(
         )
 
         // Three-line lyrics preview, placed in the upper half of the artwork.
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(top = 76.dp, start = 24.dp, end = 24.dp)
-                .height(190.dp)
-                .clickable { lyricsOpen = true },
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            LiquidLyricsPreview(
-                metadata = metadata,
-                positionProvider = positionProvider,
-                modifier = Modifier.fillMaxWidth(),
-            )
+        if (!lyricsOpen) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(top = 76.dp, start = 24.dp, end = 24.dp)
+                    .height(190.dp)
+                    .clickable {
+                        queueOpen = false
+                        lyricsOpen = true
+                    },
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                LiquidLyricsPreview(
+                    metadata = metadata,
+                    positionProvider = positionProvider,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
 
         Row(
@@ -369,7 +374,7 @@ internal fun ReelsPlayer(
                     icon = LiquidIcons.Queue,
                     label = "Queue",
                     iconSize = 20.dp,
-                    onClick = { queueOpen = !queueOpen },
+                    onClick = { lyricsOpen = false; queueOpen = !queueOpen },
                 )
             }
 
