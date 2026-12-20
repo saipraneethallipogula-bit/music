@@ -19,7 +19,8 @@ enum class PlayerStyle(val title: String, val blurb: String) {
     PosterRing("Poster 2", "The cover swung in as a great circle with a seek ring on its rim, the words performed big, the controls in pills"),
     Dial("Dial", "The words in a card, the cover as a dial at the foot: drag its rim to seek"),
     BedsideTiles("Bedside", "Two tiles for the nightstand: the music on one, a clock on the other"),
-    Bedside("Bedside clock", "A big quiet clock for the nightstand, the song a swipe away");
+    Bedside("Bedside clock", "A big quiet clock for the nightstand, the song a swipe away"),
+    Reels("Reels", "A full-screen, swipe-driven player with lyrics over the artwork");
 
     val alternate: Boolean get() = this != Shiny
 
@@ -39,10 +40,8 @@ object PlayerStylePrefs {
     val BedsideClockTile = booleanPreferencesKey("customizeBedsideClockTile")
 }
 
-fun currentPlayerStyle(): PlayerStyle {
-    val own = PreferencesSnapshot.readString(PlayerStylePrefs.Style).toEnum(PlayerStyle.Shiny)
-    return if (own.alternate) own else PlayerStyle.Shiny
-}
+fun currentPlayerStyle(): PlayerStyle =
+    PreferencesSnapshot.readString(PlayerStylePrefs.Style).toEnum(PlayerStyle.Reels)
 
 @Composable
 fun rememberPlayerStyle(): State<PlayerStyle> = remember { derivedStateOf { currentPlayerStyle() } }
