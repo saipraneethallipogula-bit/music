@@ -75,6 +75,8 @@ import com.shiny.music.utils.rememberPreference
 import com.shiny.music.ui.utils.resize
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
 
 /**
  * Reels player presentation.
@@ -223,8 +225,11 @@ internal fun ReelsPlayer(
                                 if (next || previous) {
                                     val target = if (next) -size.height.toFloat() else size.height.toFloat()
                                     dragOffset.animateTo(target)
+                                    val previousId = metadata?.id
                                     if (next) playerConnection.seekToNext() else playerConnection.seekToPrevious()
-                                    delay(90L)
+                                    withTimeoutOrNull(1_500L) {
+                                        playerConnection.mediaMetadata.first { it?.id != previousId }
+                                    }
                                 }
                                 dragOffset.animateTo(0f)
                             }
