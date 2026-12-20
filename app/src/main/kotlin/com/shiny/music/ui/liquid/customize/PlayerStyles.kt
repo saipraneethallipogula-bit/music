@@ -49,7 +49,7 @@ fun rememberPlayerStyle(): State<PlayerStyle> = remember { derivedStateOf { curr
 fun MutablePreferences.choosePlayerStyle(style: PlayerStyle) {
     when (style) {
         PlayerStyle.Shiny -> {
-            remove(PlayerStylePrefs.Style)
+            this[PlayerStylePrefs.Style] = PlayerStyle.Shiny.name
             this[LiquidPrefs.PlayerLook] = PlayerLook.Shiny.name
         }
         else -> this[PlayerStylePrefs.Style] = style.name
