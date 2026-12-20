@@ -151,7 +151,7 @@ internal fun AlternatePlayer(style: PlayerStyle, sheet: BottomSheetState, navCon
                     PlayerStyle.Dial -> DialPlayer(song)
                     PlayerStyle.Bedside -> BedsidePlayer(song, expanded = sheet.isExpanded)
                     PlayerStyle.BedsideTiles -> BedsideTilesPlayer(song, expanded = sheet.isExpanded)
-                    PlayerStyle.Shiny -> Unit
+                    PlayerStyle.Reels, PlayerStyle.Shiny -> Unit
                 }
             }
         }
