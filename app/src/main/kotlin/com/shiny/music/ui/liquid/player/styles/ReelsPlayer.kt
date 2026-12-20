@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.shiny.music.LocalPlayerConnection
+import com.shiny.music.extensions.metadata
 import com.shiny.music.R
 import com.shiny.music.constants.KeepScreenOn
 import com.shiny.music.constants.TogetherPlayerReactionsKey
@@ -182,7 +183,7 @@ internal fun ReelsPlayer(
         next = {
             val player = playerConnection.player
             val index = player.nextMediaItemIndex
-            if (index in 0 until player.mediaItemCount) player.getMediaItemAt(index).mediaMetadata else null
+            if (index in 0 until player.mediaItemCount) player.getMediaItemAt(index).metadata else null
         },
         enabled = appleCoversEnabled,
         sizePx = coverPx,
