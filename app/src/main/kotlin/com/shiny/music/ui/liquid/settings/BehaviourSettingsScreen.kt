@@ -74,6 +74,24 @@ fun BehaviourSettingsScreen(navController: NavController) {
                     optionSubtitle = { "${it.approxKbps} · ${it.approxMbPerHour}" },
                     onSelect = { audioQualityName = it.name },
                 )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    // Local songs read the .lrc file saved beside them; Android 11+ needs this switch.
+                    SettingsNavRow(
+                        title = "Lyric files (.lrc)",
+                        subtitle = if (android.os.Environment.isExternalStorageManager()) {
+                            "Allowed: lyrics saved next to local songs are used"
+                        } else {
+                            "Allow all files access so lyrics saved next to local songs can be read"
+                        },
+                        onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, "package:${context.packageName}".toUri()),
+                                )
+                            }
+                        },
+                    )
+                }
                 SettingsToggleRow(
                     title = "Skip silence",
                     subtitle = "Jump over quiet gaps in a song",
