@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -58,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.shiny.music.LocalPlayerConnection
 import com.shiny.music.R
+import com.shiny.music.constants.KeepScreenOn
 import com.shiny.music.constants.TogetherPlayerReactionsKey
 import com.shiny.music.shinymusic.AudioDeviceBottomSheet
 import com.shiny.music.together.TogetherSession
@@ -119,6 +121,7 @@ internal fun ReelsPlayer(
     val metadata by playerConnection.mediaMetadata.collectAsState()
     val currentSong by playerConnection.currentSong.collectAsState()
     val isPlaying by playerConnection.isPlaying.collectAsState()
+    val keepScreenOn by rememberPreference(KeepScreenOn, false)
     val together = LocalTogether.current
     val togetherState by (together?.state?.collectAsState() ?: remember { mutableStateOf(TogetherSession.State()) })
     val controlsEnabled = !(togetherState.isGuest && !togetherState.canControl && !togetherState.following)
@@ -138,6 +141,15 @@ internal fun ReelsPlayer(
 
     val artworkUrl = metadata?.thumbnailUrl
     val context = LocalContext.current
+    DisposableEffect(keepScreenOn, isPlaying, sheet.isExpanded) {
+        val window = (context as? android.app.Activity)?.window
+        if (keepScreenOn && isPlaying && sheet.isExpanded) {
+            window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
     val haptics = LocalHapticFeedback.current
     val cropXKey = remember(metadata?.id) {
         floatPreferencesKey("reelsCropX_${metadata?.id ?: "unknown"}")
@@ -338,21 +350,12 @@ internal fun ReelsPlayer(
         )
 
         if (videoTrack != null && SongVideoState.view == VideoView.Inline) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .clickable(
-                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                        indication = null,
-                    ) { SongVideoState.view = VideoView.Full },
-            ) {
-                SongVideoSurface(
-                    track = videoTrack,
-                    slot = com.shiny.music.ui.liquid.player.VideoSlot.Inline,
-                    leader = { playerConnection.player },
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+            SongVideoSurface(
+                track = videoTrack,
+                slot = com.shiny.music.ui.liquid.player.VideoSlot.Inline,
+                leader = { playerConnection.player },
+                modifier = Modifier.fillMaxSize(),
+            )
         }
 
         // Top scrim: preserves contrast for the close and menu controls.
@@ -448,14 +451,14 @@ internal fun ReelsPlayer(
                     icon = Icons.Rounded.VideoLibrary,
                     label = when (SongVideoState.view) {
                         VideoView.Off -> "Show video"
-                        VideoView.Inline -> "Hide video"
+                        VideoView.Inline -> "Expand video"
                         VideoView.Full -> "Hide video"
                     },
                     iconSize = 21.dp,
                     onClick = {
                         SongVideoState.view = when (SongVideoState.view) {
                             VideoView.Off -> VideoView.Inline
-                            VideoView.Inline -> VideoView.Off
+                            VideoView.Inline -> VideoView.Full
                             VideoView.Full -> VideoView.Off
                         }
                     },
@@ -527,6 +530,12 @@ internal fun ReelsPlayer(
                         color = NowPlayingInk.secondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clickable {
+                            metadata?.artists?.firstOrNull()?.id?.let { artistId ->
+                                sheet.collapseSoft()
+                                navController.navigate("artist/$artistId")
+                            }
+                        },
                     )
                 }
                 StageGlassButton(
