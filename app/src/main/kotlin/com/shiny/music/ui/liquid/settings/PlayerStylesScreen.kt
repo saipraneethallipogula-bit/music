@@ -126,7 +126,7 @@ private fun StyleOptions(style: PlayerStyle, navController: NavController) {
                 )
             }
         }
-        PlayerStyle.PosterRing, PlayerStyle.Dial -> Unit
+        PlayerStyle.PosterRing, PlayerStyle.Dial, PlayerStyle.Reels -> Unit
         PlayerStyle.Poster -> {
             var words by rememberPreference(PlayerStylePrefs.PosterWords, true)
             Column {
