@@ -335,8 +335,8 @@ private fun ReelsPlayerPreview(song: StyleSong) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("VOLUME", style = LiquidTypography.caption, color = Color.White.copy(alpha = 0.72f))
-                Text("OUTPUT", style = LiquidTypography.caption, color = Color.White.copy(alpha = 0.72f))
+                Text("VOLUME", style = LiquidTypography.caption1, color = Color.White.copy(alpha = 0.72f))
+                Text("OUTPUT", style = LiquidTypography.caption1, color = Color.White.copy(alpha = 0.72f))
             }
         }
     }
