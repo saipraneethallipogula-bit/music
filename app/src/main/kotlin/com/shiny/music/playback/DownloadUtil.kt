@@ -38,6 +38,7 @@ import com.shiny.music.downloads.DownloadCovers
 import com.shiny.music.downloads.DownloadFolderStore
 import com.shiny.music.ui.utils.resize
 import com.shiny.music.utils.YTPlayerUtils
+import com.shiny.music.utils.dataStore
 import com.shiny.music.utils.enumPreference
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -110,14 +111,15 @@ constructor(
         ) { dataSpec ->
             val mediaId = dataSpec.key ?: error("No media id")
 
-            songUrlCache["${mediaId}_${downloadQuality.name}"]?.takeIf { it.second > System.currentTimeMillis() }?.let {
+            val selectedQuality = AudioQuality.fromPreference(appContext.dataStore[AudioQualityKey])
+            songUrlCache["${mediaId}_${selectedQuality.name}"]?.takeIf { it.second > System.currentTimeMillis() }?.let {
                 return@Factory dataSpec.withUri(it.first.toUri())
             }
 
             val playbackData = runBlocking(Dispatchers.IO) {
                 YTPlayerUtils.playerResponseForPlayback(
                     videoId = mediaId,
-                    audioQuality = com.shiny.music.constants.AudioQuality.OPUS,
+                    audioQuality = selectedQuality,
                     connectivityManager = connectivityManager
                 )
             }.getOrThrow()
