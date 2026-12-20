@@ -304,7 +304,7 @@ fun LiquidPlayerSheet(
                     shape = if (radius == 1f) openShape else RoundedCornerShape(topStart = 34.dp * radius, topEnd = 34.dp * radius)
                     clip = radius > 0f
                 }
-                .pointerInput(state) {
+                .pointerInput(state, style) {
                     var follows = true
                     detectVerticalDragGestures(
                         onDragStart = { start -> follows = style != com.shiny.music.ui.liquid.customize.PlayerStyle.Reels && !studio.engaged && (anywhere || start.y < size.height * TopCloseZone) },
