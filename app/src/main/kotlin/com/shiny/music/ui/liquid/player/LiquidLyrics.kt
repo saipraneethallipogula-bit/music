@@ -289,7 +289,17 @@ private fun LyricsList(
     // and it stays where it is put — no timer pulls it back mid-read, and a paused song never
     // did — until the Sync button, a tapped line or a seek hands it back. A new song follows.
     val following = remember(lines) { mutableStateOf(true) }
-    val wordSetting by rememberPreference(com.shiny.music.ui.liquid.LiquidPrefs.WordByWord, true)
+    val highlightPref by rememberPreference(com.shiny.music.ui.liquid.LiquidPrefs.LyricHighlight, "")
+    val legacyWordSetting by rememberPreference(com.shiny.music.ui.liquid.LiquidPrefs.WordByWord, true)
+    // Auto lights words only when the provider really timed them; plain line-timed lyrics
+    // (every ordinary .lrc file) then highlight the whole line instead of a guessed word pace.
+    val hasRealWordTimings = remember(lines) { lines.any { !it.words.isNullOrEmpty() } }
+    val wordSetting = when (highlightPref) {
+        "word" -> true
+        "line" -> false
+        "auto" -> hasRealWordTimings
+        else -> legacyWordSetting && hasRealWordTimings
+    }
     val lyricsStyle by com.shiny.music.utils.rememberEnumPreference(
         com.shiny.music.ui.liquid.customize.CustomizePrefs.LyricsStyle,
         com.shiny.music.ui.liquid.customize.LyricsStyle.Shiny,

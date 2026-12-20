@@ -78,19 +78,38 @@ fun NowPlayingSettingsScreen(navController: NavController) {
 @Composable
 fun LyricsSettingsScreen(navController: NavController) {
     var wordByWord by rememberPreference(LiquidPrefs.WordByWord, true)
+    var highlight by rememberPreference(LiquidPrefs.LyricHighlight, "")
 
     SettingsPage(title = "Lyrics", navController = navController) {
         item(key = "motion") {
             SettingsSection(
                 title = "Timing",
-                footer = "Songs whose provider supplies per-word timings fill as they are sung. " +
-                    "The rest estimate word timing from the line, so they fill too.",
+                footer = "Auto fills word by word when the song has word timings and lights the whole line " +
+                    "when it only has line timings, like a plain .lrc file.",
             ) {
-                SettingsToggleRow(
-                    title = "Fill word by word",
-                    subtitle = "Light each word as it is sung rather than the whole line",
-                    checked = wordByWord,
-                    onCheckedChange = { wordByWord = it },
+                SettingsChoiceRow(
+                    title = "Highlight",
+                    subtitle = "How the sung lyric lights up",
+                    options = listOf("auto", "word", "line"),
+                    selected = when (highlight) {
+                        "auto", "word", "line" -> highlight
+                        else -> if (wordByWord) "auto" else "line"
+                    },
+                    label = { mode ->
+                        when (mode) {
+                            "word" -> "Word by word"
+                            "line" -> "Line by line"
+                            else -> "Auto"
+                        }
+                    },
+                    optionSubtitle = { mode ->
+                        when (mode) {
+                            "word" -> "Fills each word, estimating the pace when the song has no word timings"
+                            "line" -> "Lights the whole line while it is sung"
+                            else -> "Word by word when the lyrics have word timings, otherwise line by line"
+                        }
+                    },
+                    onSelect = { highlight = it },
                     divider = false,
                 )
             }

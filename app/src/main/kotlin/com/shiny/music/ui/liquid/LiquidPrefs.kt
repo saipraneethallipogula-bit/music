@@ -20,6 +20,13 @@ object LiquidPrefs {
     val WordByWord = booleanPreferencesKey("liquidWordByWord")
 
     /**
+     * How the sung line lights up: "auto" (word by word when the lyrics carry real word timings,
+     * otherwise the whole line), "word" or "line". Unset falls back to [WordByWord]:
+     * on → auto, off → line.
+     */
+    val LyricHighlight = stringPreferencesKey("liquidLyricHighlight")
+
+    /**
      * The still cover drifts, ripples and catches the light while music plays. It is motion
      * Shiny makes up, not the album's own, so it is there for whoever asks for it and off
      * for everyone else: see [LivingArtworkDefault].
