@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -83,7 +84,7 @@ internal fun ReelsPlayer() {
         Box(
             Modifier
                 .align(Alignment.TopCenter)
-                .fillMaxSize()
+                .fillMaxWidth()
                 .fillMaxHeight(0.38f)
                 .background(
                     Brush.verticalGradient(
@@ -98,7 +99,7 @@ internal fun ReelsPlayer() {
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
-                .fillMaxSize()
+                .fillMaxWidth()
                 .fillMaxHeight(0.48f)
                 .background(
                     Brush.verticalGradient(
