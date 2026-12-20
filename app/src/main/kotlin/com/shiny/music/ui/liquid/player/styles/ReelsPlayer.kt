@@ -641,6 +641,27 @@ internal fun ReelsPlayer(
                 }
             }
         }
+
+        if (togetherState.isLive && floatReactions && together != null && !cropMode) {
+            TogetherReactionsLayer(
+                session = together,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+
+        androidx.compose.animation.AnimatedVisibility(
+            visible = videoTrack != null && SongVideoState.view == VideoView.Full && !cropMode,
+            enter = fadeIn(tween(320)) + androidx.compose.animation.scaleIn(tween(320), initialScale = 0.96f),
+            exit = fadeOut(tween(240)) + androidx.compose.animation.scaleOut(tween(240), targetScale = 0.96f),
+        ) {
+            val shown = remember { mutableStateOf(videoTrack) }
+            videoTrack?.let { shown.value = it }
+            FullVideo(
+                track = shown.value ?: return@AnimatedVisibility,
+                leader = { playerConnection.player },
+                onClose = { SongVideoState.view = VideoView.Inline },
+            )
+        }
     }
 
     if (showOutputSheet && !cropMode) {
