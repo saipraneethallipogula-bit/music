@@ -30,6 +30,7 @@ import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import com.music.innertube.YouTube
 import com.shiny.music.constants.AudioQuality
+import com.shiny.music.constants.AudioQualityKey
 import com.shiny.music.constants.ExportedSongIdsKey
 import com.shiny.music.db.MusicDatabase
 import com.shiny.music.di.DownloadCache
@@ -45,6 +46,7 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request as HttpRequest
@@ -440,7 +442,7 @@ object AudioExporter {
             ?: throw ExportException(NETWORK_UNAVAILABLE)
         val playback = YTPlayerUtils.playerResponseForPlayback(
             videoId = id,
-            audioQuality = AudioQuality.OPUS,
+            audioQuality = AudioQuality.fromPreference(context.dataStore.data.first()[AudioQualityKey]),
             connectivityManager = connectivity,
         ).getOrElse { error ->
             Timber.tag(TAG).w(error, "Could not resolve %s for export", id)
