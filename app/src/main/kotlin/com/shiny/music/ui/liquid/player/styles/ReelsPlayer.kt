@@ -467,6 +467,7 @@ internal fun ReelsPlayer(
                     iconSize = 21.dp,
                     onClick = { if (controlsEnabled) playerConnection.startRadioSeamlessly() },
                 )
+                Spacer(Modifier.width(4.dp))
                 StageGlassButton(
                     icon = Icons.Rounded.MoreHoriz,
                     label = "More options",
@@ -571,7 +572,7 @@ internal fun ReelsPlayer(
                         enter = fadeIn(tween(180)) + expandHorizontally(tween(220)),
                         exit = fadeOut(tween(140)) + shrinkHorizontally(tween(180)),
                     ) {
-                        Box(Modifier.width(164.dp).padding(start = 8.dp)) {
+                        Box(Modifier.width(140.dp).padding(start = 8.dp)) {
                             LiquidVolumeSlider()
                         }
                     }
