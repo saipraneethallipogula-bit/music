@@ -15,6 +15,8 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.shiny.music.R
 import com.shiny.music.constants.AppLanguageKey
+import com.shiny.music.constants.AudioQuality
+import com.shiny.music.constants.AudioQualityKey
 import com.shiny.music.constants.AutoSkipNextOnErrorKey
 import com.shiny.music.constants.ContentCountryKey
 import com.shiny.music.constants.CountryCodeToName
@@ -37,6 +39,8 @@ import kotlin.math.roundToInt
 fun BehaviourSettingsScreen(navController: NavController) {
     val context = LocalContext.current
     var dataSaver by rememberPreference(DataSaverEnabledKey, false)
+    var audioQualityName by rememberPreference(AudioQualityKey, AudioQuality.HIGH.name)
+    val audioQuality = AudioQuality.fromPreference(audioQualityName)
     var skipSilence by rememberPreference(SkipSilenceKey, false)
     var historySeconds by rememberPreference(HistoryDuration, 30f)
     var skipOnError by rememberPreference(AutoSkipNextOnErrorKey, true)
@@ -57,6 +61,15 @@ fun BehaviourSettingsScreen(navController: NavController) {
                     subtitle = "Turns off preloading, animated covers and videos",
                     checked = dataSaver,
                     onCheckedChange = { dataSaver = it },
+                )
+                SettingsChoiceRow(
+                    title = "Audio quality",
+                    subtitle = "Applies from the next song; cached and downloaded songs keep their quality",
+                    options = AudioQuality.entries,
+                    selected = audioQuality,
+                    label = { it.label },
+                    optionSubtitle = { it.subtitle },
+                    onSelect = { audioQualityName = it.name },
                 )
                 SettingsToggleRow(
                     title = "Skip silence",
