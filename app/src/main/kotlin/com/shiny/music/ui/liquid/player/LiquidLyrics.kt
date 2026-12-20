@@ -198,15 +198,22 @@ internal fun RequestLyricsIfMissing(metadata: MediaMetadata?, lyricsEntity: Lyri
     val database = LocalDatabase.current
     val scope = rememberCoroutineScope()
     LaunchedEffect(metadata?.id, lyricsEntity) {
-        if (metadata != null && lyricsEntity == null) {
+        // A local song saved as "no lyrics" (for example while offline, before .lrc files were read)
+        // gets one more look at the file beside it.
+        val retryLocal = metadata != null && lyricsEntity != null &&
+            com.shiny.music.lyrics.LocalLrcReader.isLocalId(metadata.id) &&
+            lyricsEntity.lyrics == LyricsEntity.LYRICS_NOT_FOUND
+        if (metadata != null && (lyricsEntity == null || retryLocal)) {
             scope.launch(Dispatchers.IO) {
                 runCatching {
-                    if (database.lyrics(metadata.id).firstOrNull() != null) return@launch
+                    if (!retryLocal && database.lyrics(metadata.id).firstOrNull() != null) return@launch
                     val entryPoint = EntryPointAccessors.fromApplication(
                         context.applicationContext,
                         com.shiny.music.di.LyricsHelperEntryPoint::class.java,
                     )
                     val fetched = entryPoint.lyricsHelper().getLyrics(metadata)
+                    if (fetched.providerName == com.shiny.music.lyrics.LyricsHelper.OFFLINE_PROVIDER) return@launch
+                    if (retryLocal && fetched.lyrics == LyricsEntity.LYRICS_NOT_FOUND) return@launch
                     database.query {
                         upsert(LyricsEntity(metadata.id, fetched.lyrics ?: "", fetched.providerName))
                     }

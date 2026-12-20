@@ -60,8 +60,25 @@ constructor(
     private val cache = LruCache<String, List<LyricsResult>>(MAX_CACHE_SIZE)
     private var currentLyricsJob: Job? = null
 
-    suspend fun getLyrics(mediaMetadata: MediaMetadata): LyricsWithProvider {
+    /**
+     * [localOnly] (Data Saver on) restricts a local song to its own `.lrc` file: nothing is fetched.
+     */
+    suspend fun getLyrics(mediaMetadata: MediaMetadata, localOnly: Boolean = false): LyricsWithProvider {
         currentLyricsJob?.cancel()
+
+        // A `.lrc` saved next to a song on the device always wins, and needs no network.
+        if (LocalLrcReader.isLocalId(mediaMetadata.id)) {
+            val local = withContext(Dispatchers.IO) {
+                LocalLrcReader.read(
+                    context,
+                    mediaMetadata.id,
+                    mediaMetadata.title,
+                    mediaMetadata.artists.joinToString { it.name },
+                )
+            }
+            if (local != null) return LyricsWithProvider(local, LocalLrcReader.PROVIDER_NAME)
+            if (localOnly) return LyricsWithProvider(LYRICS_NOT_FOUND, "Unknown")
+        }
 
         val cached = cache.get(mediaMetadata.id)?.firstOrNull()
         if (cached != null) {
@@ -75,7 +92,8 @@ constructor(
         }
         
         if (!isNetworkAvailable) {
-            return LyricsWithProvider(LYRICS_NOT_FOUND, "Unknown")
+            // Not a real "no lyrics": callers must not save it, or the song is never retried.
+            return LyricsWithProvider(LYRICS_NOT_FOUND, OFFLINE_PROVIDER)
         }
 
         // `isEnabled` reads DataStore with `runBlocking` behind a non-suspend signature.
@@ -243,6 +261,9 @@ constructor(
 
     companion object {
         private const val MAX_CACHE_SIZE = 3
+
+        /** Provider name of the "no network" answer, which callers do not save. */
+        const val OFFLINE_PROVIDER = "Offline"
     }
 }
 

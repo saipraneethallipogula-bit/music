@@ -932,13 +932,19 @@ class MusicService :
         ) { mediaMetadata, fetchAllowed ->
             mediaMetadata to fetchAllowed
         }.collectLatest(scope) { (mediaMetadata, showLyrics) ->
-            if (!showLyrics || mediaMetadata == null) return@collectLatest
+            if (mediaMetadata == null) return@collectLatest
+            // A local song's own .lrc file costs no data, so Data Saver does not stop it.
+            val isLocalSong = com.shiny.music.lyrics.LocalLrcReader.isLocalId(mediaMetadata.id)
+            if (!showLyrics && !isLocalSong) return@collectLatest
             val stored = database.lyrics(mediaMetadata.id).first()
             val recheck = stored != null &&
                 stored.lyrics.isNotBlank() && stored.lyrics != LyricsEntity.LYRICS_NOT_FOUND &&
                 !LyricsPick.isStudioTimed(stored.provider) &&
                 lyricsRechecked.add(mediaMetadata.id)
-            if (stored == null || recheck) {
+            val recheckLocal = isLocalSong && stored != null &&
+                stored.lyrics == LyricsEntity.LYRICS_NOT_FOUND &&
+                lyricsRechecked.add(mediaMetadata.id)
+            if (stored == null || recheck || recheckLocal) {
 
                 val metadataForLookup = if (mediaMetadata.duration > 0) mediaMetadata else {
                     val playerDuration = withContext(Dispatchers.Main) {
@@ -946,7 +952,9 @@ class MusicService :
                     }
                     playerDuration?.let { mediaMetadata.copy(duration = (it / 1000).toInt()) } ?: mediaMetadata
                 }
-                val lyricsWithProvider = lyricsHelper.getLyrics(metadataForLookup)
+                val lyricsWithProvider = lyricsHelper.getLyrics(metadataForLookup, localOnly = !showLyrics)
+                // "Offline" is not an answer: saving it would hide the song's lyrics from every later try.
+                if (lyricsWithProvider.providerName == com.shiny.music.lyrics.LyricsHelper.OFFLINE_PROVIDER) return@collectLatest
                 val found = lyricsWithProvider.lyrics.orEmpty()
                 val better = LyricsPick.isStudioTimed(lyricsWithProvider.providerName) &&
                     LyricsPick.looksSynced(found) && LyricsPick.hasRealTimings(found) &&
@@ -4877,7 +4885,8 @@ class MusicService :
                                     thumbnailUrl = dbSong.thumbnailUrl
                                 )
                                 val lyricsResult = lyricsHelper.getLyrics(metadata)
-                                database.query {
+                                // "Offline" is not an answer, so it is not saved.
+                                if (lyricsResult.providerName != com.shiny.music.lyrics.LyricsHelper.OFFLINE_PROVIDER) database.query {
                                     upsert(com.shiny.music.db.entities.LyricsEntity(id = mediaId, lyrics = lyricsResult.lyrics ?: "", provider = lyricsResult.providerName))
                                 }
                                 Timber.tag(TAG).d("Preloaded lyrics for $mediaId")
