@@ -31,6 +31,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -180,7 +182,7 @@ internal fun ReelsPlayer(
         next = {
             val player = playerConnection.player
             val index = player.nextMediaItemIndex
-            if (index in 0 until player.mediaItemCount) player.getMediaItemAt(index).metadata else null
+            if (index in 0 until player.mediaItemCount) player.getMediaItemAt(index).mediaMetadata else null
         },
         enabled = appleCoversEnabled,
         sizePx = coverPx,
@@ -539,7 +541,7 @@ internal fun ReelsPlayer(
                     )
                 }
                 StageGlassButton(
-                    icon = if (liked) androidx.compose.material.icons.Icons.Rounded.Favorite else androidx.compose.material.icons.Icons.Rounded.FavoriteBorder,
+                    icon = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                     label = if (liked) "Unlike" else "Like",
                     iconSize = 20.dp,
                     onClick = { if (controlsEnabled) playerConnection.toggleLike() },
