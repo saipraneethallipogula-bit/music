@@ -460,6 +460,13 @@ internal fun ReelsPlayer(
                         }
                     },
                 )
+                Spacer(Modifier.width(4.dp))
+                StageGlassButton(
+                    icon = ImageVector.vectorResource(R.drawable.radio),
+                    label = "Start radio",
+                    iconSize = 21.dp,
+                    onClick = { if (controlsEnabled) playerConnection.startRadioSeamlessly() },
+                )
                 StageGlassButton(
                     icon = Icons.Rounded.MoreHoriz,
                     label = "More options",
@@ -575,13 +582,6 @@ internal fun ReelsPlayer(
                     label = "Audio output",
                     iconSize = 21.dp,
                     onClick = { showOutputSheet = true },
-                )
-                Spacer(Modifier.width(4.dp))
-                StageGlassButton(
-                    icon = ImageVector.vectorResource(R.drawable.radio),
-                    label = "Start radio",
-                    iconSize = 21.dp,
-                    onClick = { if (controlsEnabled) playerConnection.startRadioSeamlessly() },
                 )
             }
         }
