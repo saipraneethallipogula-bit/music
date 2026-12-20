@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,10 +52,13 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.shiny.music.LocalPlayerConnection
+import com.shiny.music.R
+import com.shiny.music.constants.TogetherPlayerReactionsKey
 import com.shiny.music.shinymusic.AudioDeviceBottomSheet
 import com.shiny.music.together.TogetherSession
 import com.shiny.music.ui.component.BottomSheetState
@@ -74,11 +78,20 @@ import com.shiny.music.ui.liquid.player.rememberQueueNeighbours
 import com.shiny.music.ui.liquid.player.rememberAppleCover
 import com.shiny.music.ui.liquid.player.rememberNowPlayingBackdrop
 import com.shiny.music.ui.liquid.player.NowPlayingBackground
+import com.shiny.music.ui.liquid.player.SongVideoState
+import com.shiny.music.ui.liquid.player.VideoView
+import com.shiny.music.ui.liquid.player.rememberSongVideo
+import com.shiny.music.ui.liquid.player.rememberVideoTrack
+import com.shiny.music.ui.liquid.player.SongVideoSurface
+import com.shiny.music.ui.liquid.player.FullVideo
 import com.shiny.music.ui.menu.PlayerMenu
 import com.shiny.music.ui.liquid.together.LocalTogether
+import com.shiny.music.ui.liquid.together.TogetherPlayerBadge
+import com.shiny.music.ui.liquid.together.TogetherReactionsLayer
 import com.shiny.music.artwork.ArtworkMatcher
 import com.shiny.music.utils.rememberPreference
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.shiny.music.ui.utils.resize
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -104,6 +117,11 @@ internal fun ReelsPlayer(
     val together = LocalTogether.current
     val togetherState by (together?.state?.collectAsState() ?: remember { mutableStateOf(TogetherSession.State()) })
     val controlsEnabled = !(togetherState.isGuest && !togetherState.canControl && !togetherState.following)
+    val floatReactions by rememberPreference(TogetherPlayerReactionsKey, true)
+    val openTogether = {
+        sheet.collapseSoft()
+        navController.navigate("together")
+    }
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState()
     val canSkipNext by playerConnection.canSkipNext.collectAsState()
     val neighbours = rememberQueueNeighbours(playerConnection)
@@ -156,6 +174,11 @@ internal fun ReelsPlayer(
 
     val backdropUrl = appleCover?.small ?: artworkUrl
     val backdrop = rememberNowPlayingBackdrop(backdropUrl)
+    val songVideo = rememberSongVideo(metadata)
+    val videoTrack = rememberVideoTrack(songVideo)
+    BackHandler(enabled = sheet.isExpanded && SongVideoState.view == VideoView.Full) {
+        SongVideoState.view = VideoView.Inline
+    }
 
     // The player remains the single source of truth for seek position and duration.
     val position = remember { mutableLongStateOf(0L) }
@@ -185,7 +208,6 @@ internal fun ReelsPlayer(
     var lyricsOpen by remember { mutableStateOf(false) }
     BackHandler(enabled = sheet.isExpanded && queueOpen) { queueOpen = false }
     BackHandler(enabled = sheet.isExpanded && lyricsOpen) { lyricsOpen = false }
-    BackHandler(enabled = sheet.isExpanded && cropMode) { cropMode = false }
     BackHandler(enabled = sheet.isExpanded && cropMode) { cropMode = false }
 
     Box(Modifier.fillMaxSize()) {
@@ -305,6 +327,24 @@ internal fun ReelsPlayer(
                 },
         )
 
+        if (videoTrack != null && SongVideoState.view == VideoView.Inline) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null,
+                    ) { SongVideoState.view = VideoView.Full },
+            ) {
+                SongVideoSurface(
+                    track = videoTrack,
+                    slot = com.shiny.music.ui.liquid.player.VideoSlot.Inline,
+                    leader = { playerConnection.player },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+
         // Top scrim: preserves contrast for the close and menu controls.
         if (cropMode) {
             Box(
@@ -407,6 +447,21 @@ internal fun ReelsPlayer(
             )
         }
 
+        if (!cropMode && togetherState.isLive && together != null) {
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 4.dp)
+            ) {
+                TogetherPlayerBadge(
+                    session = together,
+                    state = togetherState,
+                    onOpen = openTogether,
+                )
+            }
+        }
+
         if (!cropMode) Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -484,6 +539,30 @@ internal fun ReelsPlayer(
                     }
                 }
                 Spacer(Modifier.width(8.dp))
+                StageGlassButton(
+                    icon = ImageVector.vectorResource(R.drawable.radio),
+                    label = "Start radio",
+                    iconSize = 21.dp,
+                    onClick = { if (controlsEnabled) playerConnection.startRadioSeamlessly() },
+                )
+                Spacer(Modifier.width(4.dp))
+                StageGlassButton(
+                    icon = Icons.Rounded.VideoLibrary,
+                    label = when (SongVideoState.view) {
+                        VideoView.Off -> "Show video"
+                        VideoView.Inline -> "Expand video"
+                        VideoView.Full -> "Hide video"
+                    },
+                    iconSize = 21.dp,
+                    onClick = {
+                        SongVideoState.view = when (SongVideoState.view) {
+                            VideoView.Off -> VideoView.Inline
+                            VideoView.Inline -> VideoView.Full
+                            VideoView.Full -> VideoView.Off
+                        }
+                    },
+                )
+                Spacer(Modifier.width(4.dp))
                 StageGlassButton(
                     icon = LiquidIcons.Output,
                     label = "Audio output",
