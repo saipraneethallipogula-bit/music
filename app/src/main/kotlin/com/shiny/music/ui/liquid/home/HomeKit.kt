@@ -58,6 +58,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -73,7 +74,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -180,7 +180,7 @@ internal fun HomePage(
         ) {
             val iconTint = if (heroOverlay && colors.label != Color.White) androidx.compose.ui.graphics.lerp(Color.White, colors.label, progress) else colors.label
             Icon(
-                painter = painterResource(R.drawable.ic_launcher_nobg),
+                imageVector = Icons.Rounded.MusicNote,
                 contentDescription = stringResource(R.string.liquid_home),
                 tint = iconTint,
                 modifier = Modifier
