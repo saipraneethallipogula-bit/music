@@ -412,8 +412,8 @@ internal fun ReelsPlayer(
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(top = 76.dp, start = 24.dp, end = 24.dp)
-                    .height(190.dp)
+                    .padding(top = 100.dp, start = 24.dp, end = 24.dp)
+                    .height(170.dp)
                     .clickable {
                         queueOpen = false
                         lyricsOpen = true
@@ -483,7 +483,7 @@ internal fun ReelsPlayer(
                 Modifier
                     .align(Alignment.TopCenter)
                     .statusBarsPadding()
-                    .padding(top = 4.dp)
+                    .padding(top = 52.dp)
             ) {
                 TogetherPlayerBadge(
                     session = together,
