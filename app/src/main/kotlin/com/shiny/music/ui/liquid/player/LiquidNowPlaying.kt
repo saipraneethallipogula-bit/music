@@ -337,10 +337,13 @@ fun LiquidPlayerSheet(
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 Box(Modifier.fillMaxSize().studioSheetLayer(studio)) {
                     androidx.compose.runtime.CompositionLocalProvider(com.shiny.music.ui.liquid.player.styles.LocalEditPlayer provides editPlayer) {
-                        if (style == com.shiny.music.ui.liquid.customize.PlayerStyle.Reels) {
+                        val landscape = androidx.compose.ui.platform.LocalConfiguration.current.let {
+                            it.screenWidthDp > it.screenHeightDp
+                        }
+                        if (style == com.shiny.music.ui.liquid.customize.PlayerStyle.Reels && !landscape) {
                             androidx.compose.runtime.SideEffect { stageVisible = false }
                             ReelsPlayer(sheet = state, navController = navController)
-                        } else if (style.alternate) {
+                        } else if (style.alternate && style != com.shiny.music.ui.liquid.customize.PlayerStyle.Reels) {
                             androidx.compose.runtime.SideEffect { stageVisible = false }
                             com.shiny.music.ui.liquid.player.styles.AlternatePlayer(style = style, sheet = state, navController = navController, swipeAnywhere = anywhere)
                         } else {
