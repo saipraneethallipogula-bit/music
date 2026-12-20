@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -32,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +44,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,6 +64,7 @@ import com.shiny.music.ui.liquid.player.NowPlayingInk
 import com.shiny.music.ui.liquid.player.PlayerType
 import com.shiny.music.ui.liquid.player.StageGlassButton
 import com.shiny.music.ui.liquid.player.LiquidQueuePane
+import com.shiny.music.ui.liquid.player.rememberQueueNeighbours
 import com.shiny.music.ui.liquid.player.rememberAppleCover
 import com.shiny.music.ui.liquid.player.rememberNowPlayingBackdrop
 import com.shiny.music.ui.liquid.player.NowPlayingBackground
@@ -68,12 +74,13 @@ import com.shiny.music.artwork.ArtworkMatcher
 import com.shiny.music.utils.rememberPreference
 import com.shiny.music.ui.utils.resize
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Reels player presentation.
  *
- * Phase B provides the full-screen artwork stage. Phase C places Shiny's existing
- * player controls over it without changing their playback actions or visual components.
+ * Reuses Shiny's artwork and controls. Vertical gestures page through adjacent queue
+ * items; tapping unoccupied artwork toggles playback.
  */
 @Composable
 internal fun ReelsPlayer(
@@ -88,6 +95,14 @@ internal fun ReelsPlayer(
     val together = LocalTogether.current
     val togetherState by (together?.state?.collectAsState() ?: remember { mutableStateOf(TogetherSession.State()) })
     val controlsEnabled = !(togetherState.isGuest && !togetherState.canControl && !togetherState.following)
+    val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState()
+    val canSkipNext by playerConnection.canSkipNext.collectAsState()
+    val neighbours = rememberQueueNeighbours(playerConnection)
+    val canSwipePrevious = controlsEnabled && canSkipPrevious && neighbours.first != null
+    val canSwipeNext = controlsEnabled && canSkipNext && neighbours.second != null
+    val dragOffset = remember { androidx.compose.animation.core.Animatable(0f) }
+    val dragScope = androidx.compose.runtime.rememberCoroutineScope()
+    var dragHeightPx by remember { mutableFloatStateOf(1f) }
 
     val artworkUrl = metadata?.thumbnailUrl
     val context = LocalContext.current
@@ -149,6 +164,32 @@ internal fun ReelsPlayer(
             modifier = Modifier.fillMaxSize(),
         )
 
+        // Adjacent queue covers are the two neighbouring pages in the vertical pager.
+        // They sit just outside the viewport and follow the current cover during a drag.
+        neighbours.first?.model?.let { previousArtwork ->
+            Artwork(
+                model = previousArtwork,
+                shape = RectangleShape,
+                hairline = false,
+                scaleCorners = false,
+                contentDescription = null,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { translationY = dragOffset.value - dragHeightPx },
+            )
+        }
+        neighbours.second?.model?.let { nextArtwork ->
+            Artwork(
+                model = nextArtwork,
+                shape = RectangleShape,
+                hairline = false,
+                scaleCorners = false,
+                contentDescription = null,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { translationY = dragOffset.value + dragHeightPx },
+            )
+        }
         Artwork(
             model = artworkModel,
             fallbackModel = artworkUrl,
@@ -156,7 +197,47 @@ internal fun ReelsPlayer(
             hairline = false,
             scaleCorners = false,
             contentDescription = metadata?.title?.let { "$it artwork" },
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { translationY = dragOffset.value }
+                .pointerInput(controlsEnabled, canSwipePrevious, canSwipeNext, metadata?.id) {
+                    dragHeightPx = size.height.toFloat().coerceAtLeast(1f)
+                    detectVerticalDragGestures(
+                        onVerticalDrag = { change, amount ->
+                            change.consume()
+                            val min = if (canSwipeNext) -size.height.toFloat() else -size.height * 0.28f
+                            val max = if (canSwipePrevious) size.height.toFloat() else size.height * 0.28f
+                            dragScope.launch {
+                                dragOffset.snapTo((dragOffset.value + amount).coerceIn(min, max))
+                            }
+                        },
+                        onDragCancel = {
+                            dragScope.launch { dragOffset.animateTo(0f) }
+                        },
+                        onDragEnd = {
+                            val distance = dragOffset.value
+                            val threshold = size.height * 0.18f
+                            val next = distance < -threshold && canSwipeNext
+                            val previous = distance > threshold && canSwipePrevious
+                            dragScope.launch {
+                                if (next || previous) {
+                                    val target = if (next) -size.height.toFloat() else size.height.toFloat()
+                                    dragOffset.animateTo(target)
+                                    if (next) playerConnection.seekToNext() else playerConnection.seekToPrevious()
+                                    delay(90L)
+                                }
+                                dragOffset.animateTo(0f)
+                            }
+                        },
+                    )
+                }
+                .pointerInput(controlsEnabled, metadata?.id) {
+                    detectTapGestures(
+                        onTap = {
+                            if (controlsEnabled) playerConnection.togglePlayPause()
+                        },
+                    )
+                },
         )
 
         // Top scrim: preserves contrast for the close and menu controls.
