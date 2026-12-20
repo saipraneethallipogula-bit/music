@@ -215,6 +215,7 @@ fun LiquidPlayerSheet(
     val anywhere by androidx.compose.runtime.rememberUpdatedState(
         rememberPreference(com.shiny.music.ui.liquid.customize.CustomizePrefs.SwipeDownAnywhere, true).value,
     )
+    val style by com.shiny.music.ui.liquid.customize.rememberPlayerStyle()
     val statusBarShown by rememberPreference(com.shiny.music.ui.liquid.customize.CustomizePrefs.PlayerStatusBar, true)
     val navBarShown by rememberPreference(com.shiny.music.ui.liquid.customize.CustomizePrefs.PlayerNavBar, true)
     val hostContext = androidx.compose.ui.platform.LocalContext.current
@@ -306,7 +307,7 @@ fun LiquidPlayerSheet(
                 .pointerInput(state) {
                     var follows = true
                     detectVerticalDragGestures(
-                        onDragStart = { start -> follows = !studio.engaged && (anywhere || start.y < size.height * TopCloseZone) },
+                        onDragStart = { start -> follows = style != com.shiny.music.ui.liquid.customize.PlayerStyle.Reels && !studio.engaged && (anywhere || start.y < size.height * TopCloseZone) },
                         onVerticalDrag = { change, dragAmount ->
                             if (!follows) return@detectVerticalDragGestures
                             velocityTracker.addPointerInputChange(change)
@@ -324,7 +325,6 @@ fun LiquidPlayerSheet(
                     )
                 },
         ) {
-            val style by com.shiny.music.ui.liquid.customize.rememberPlayerStyle()
             val studioScope = rememberCoroutineScope()
             val studioContext = androidx.compose.ui.platform.LocalContext.current
             val editPlayer = remember(studio) { { studio.open(com.shiny.music.ui.liquid.customize.currentPlayerStyle()) } }
