@@ -39,6 +39,7 @@ import com.shiny.music.downloads.DownloadFolderStore
 import com.shiny.music.ui.utils.resize
 import com.shiny.music.utils.YTPlayerUtils
 import com.shiny.music.utils.dataStore
+import com.shiny.music.utils.get
 import com.shiny.music.utils.enumPreference
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
