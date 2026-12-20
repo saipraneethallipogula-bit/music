@@ -63,9 +63,14 @@ import com.shiny.music.shinymusic.AudioDeviceBottomSheet
 import com.shiny.music.together.TogetherSession
 import com.shiny.music.ui.component.BottomSheetState
 import com.shiny.music.ui.component.LocalMenuState
+import com.shiny.music.ui.component.backdrop.backdrops.layerBackdrop
+import com.shiny.music.ui.component.backdrop.backdrops.rememberLayerBackdrop
 import com.shiny.music.ui.liquid.Artwork
+import com.shiny.music.ui.liquid.GlassCapsule
+import com.shiny.music.ui.liquid.GlassKind
 import com.shiny.music.ui.liquid.LiquidIcons
 import com.shiny.music.ui.liquid.LiquidPrefs
+import com.shiny.music.ui.liquid.LocalLiquidBackdrop
 import com.shiny.music.ui.liquid.player.LiquidScrubber
 import com.shiny.music.ui.liquid.player.LiquidLyricsPane
 import com.shiny.music.ui.liquid.player.LiquidLyricsPreview
@@ -174,6 +179,7 @@ internal fun ReelsPlayer(
 
     val backdropUrl = appleCover?.small ?: artworkUrl
     val backdrop = rememberNowPlayingBackdrop(backdropUrl)
+    val playerBackdrop = rememberLayerBackdrop()
     val songVideo = rememberSongVideo(metadata)
     val videoTrack = rememberVideoTrack(songVideo)
     BackHandler(enabled = sheet.isExpanded && SongVideoState.view == VideoView.Full) {
@@ -210,7 +216,8 @@ internal fun ReelsPlayer(
     BackHandler(enabled = sheet.isExpanded && lyricsOpen) { lyricsOpen = false }
     BackHandler(enabled = sheet.isExpanded && cropMode) { cropMode = false }
 
-    Box(Modifier.fillMaxSize()) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalLiquidBackdrop provides playerBackdrop) {
+    Box(Modifier.fillMaxSize().layerBackdrop(playerBackdrop)) {
         NowPlayingBackground(
             backdrop = backdrop,
             playing = isPlaying,
@@ -352,14 +359,17 @@ internal fun ReelsPlayer(
                     .align(Alignment.TopCenter)
                     .statusBarsPadding()
                     .padding(top = 20.dp)
-                    .background(Color.Black.copy(alpha = 0.48f), androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
-                Text(
-                    text = "Adjust artwork framing",
-                    color = Color.White,
-                    style = PlayerType.stageArtist,
-                )
+                GlassCapsule(
+                    kind = GlassKind.Clear,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                ) {
+                    Text(
+                        text = "Adjust artwork framing",
+                        color = Color.White,
+                        style = PlayerType.stageArtist,
+                    )
+                }
             }
         }
 
@@ -550,14 +560,14 @@ internal fun ReelsPlayer(
                     icon = Icons.Rounded.VideoLibrary,
                     label = when (SongVideoState.view) {
                         VideoView.Off -> "Show video"
-                        VideoView.Inline -> "Expand video"
+                        VideoView.Inline -> "Hide video"
                         VideoView.Full -> "Hide video"
                     },
                     iconSize = 21.dp,
                     onClick = {
                         SongVideoState.view = when (SongVideoState.view) {
                             VideoView.Off -> VideoView.Inline
-                            VideoView.Inline -> VideoView.Full
+                            VideoView.Inline -> VideoView.Off
                             VideoView.Full -> VideoView.Off
                         }
                     },
@@ -576,7 +586,7 @@ internal fun ReelsPlayer(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.68f))
+                    .background(Color.Black.copy(alpha = 0.42f))
             ) {
                 LiquidLyricsPane(
                     metadata = metadata,
@@ -611,12 +621,12 @@ internal fun ReelsPlayer(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.94f))
+                    .background(Color.Black.copy(alpha = 0.62f))
             ) {
                 LiquidQueuePane(
                     contentPadding = PaddingValues(top = 72.dp, bottom = 28.dp),
                     nestedScrollConnection = remember { object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {} },
-                    backdrop = null,
+                    backdrop = backdrop,
                     modifier = Modifier.fillMaxSize(),
                     enabled = controlsEnabled,
                     compact = true,
@@ -635,5 +645,6 @@ internal fun ReelsPlayer(
 
     if (showOutputSheet && !cropMode) {
         AudioDeviceBottomSheet(onDismiss = { showOutputSheet = false })
+    }
     }
 }
