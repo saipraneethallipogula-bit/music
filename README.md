@@ -1,3 +1,22 @@
+# Music
+
+A personal, modified copy of [Shiny](https://github.com/lastdaytheOG/Shiny) by lastdaytheOG, licensed under
+**GPL-3.0**. It is for personal use only: no builds are distributed. It is not affiliated with or endorsed by
+the Shiny project, Google, YouTube, Spotify, Discord or Shazam.
+
+## Changes from upstream
+- App renamed to "Music".
+- Reels-style Now Playing (full-screen cover, swipe for next/previous, tap to play/pause, 3-line lyrics).
+- Bitrate setting under Settings > App Behaviour (Data saver, Low, Normal, High, Maximum, Auto).
+- Lyrics for local songs from `.lrc` files saved beside them; works offline.
+- Lyric highlight mode: Auto, Word by word or Line by line.
+- Lyrics, Advanced and Playback-log settings are visible again.
+- Fix for a crash on Android 10 and older when browsing player styles.
+
+See [LICENSE](LICENSE) and [NOTICE](NOTICE) for the original copyright and the upstream projects this builds on.
+
+---
+
 <div align="center">
 
 <img src="assets/banner.webp" alt="Shiny" width="100%"/>

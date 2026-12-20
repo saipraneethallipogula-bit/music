@@ -324,6 +324,7 @@ fun LiquidPlayerSheet(
                 },
         ) {
             val style by com.shiny.music.ui.liquid.customize.rememberPlayerStyle()
+            val reels by com.shiny.music.utils.rememberPreference(com.shiny.music.ui.liquid.LiquidPrefs.ReelsPlayer, true)
             val studioScope = rememberCoroutineScope()
             val studioContext = androidx.compose.ui.platform.LocalContext.current
             val editPlayer = remember(studio) { { studio.open(com.shiny.music.ui.liquid.customize.currentPlayerStyle()) } }
@@ -339,6 +340,9 @@ fun LiquidPlayerSheet(
                         if (style.alternate) {
                             androidx.compose.runtime.SideEffect { stageVisible = false }
                             com.shiny.music.ui.liquid.player.styles.AlternatePlayer(style = style, sheet = state, navController = navController, swipeAnywhere = anywhere)
+                        } else if (reels) {
+                            androidx.compose.runtime.SideEffect { stageVisible = false }
+                            ReelsPlayer(sheet = state, navController = navController, swipeAnywhere = anywhere)
                         } else {
                             NowPlaying(sheet = state, navController = navController, swipeAnywhere = anywhere, onStage = { stageVisible = it })
                         }

@@ -14,6 +14,13 @@ object LiquidPrefs {
     /** The system volume slider under the transport. */
     val ShowVolume = booleanPreferencesKey("liquidShowVolume")
 
+    /**
+     * The reels-style Now Playing (cover fills the screen, swipe for next / previous, tap to
+     * play or pause). On by default; off brings back the classic Shiny player. It replaces
+     * the default Shiny style only: any other style picked in Customise still shows.
+     */
+    val ReelsPlayer = booleanPreferencesKey("liquidReelsPlayer")
+
     val QueueReorderHintSeen = booleanPreferencesKey("liquidQueueReorderHintSeen")
 
     /** Lines fill word by word when the provider has word timings. */

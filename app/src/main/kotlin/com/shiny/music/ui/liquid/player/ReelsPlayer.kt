@@ -1,0 +1,592 @@
+package com.shiny.music.ui.liquid.player
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.navigation.NavController
+import coil3.compose.AsyncImage
+import com.shiny.music.LocalPlayerConnection
+import com.shiny.music.R
+import com.shiny.music.lyrics.LyricsEntry
+import com.shiny.music.lyrics.LyricsUtils
+import com.shiny.music.shinymusic.AudioDeviceBottomSheet
+import com.shiny.music.ui.component.BottomSheetState
+import com.shiny.music.ui.component.LocalMenuState
+import com.shiny.music.ui.liquid.LiquidIcons
+import com.shiny.music.ui.liquid.LiquidPrefs
+import com.shiny.music.ui.liquid.player.styles.rememberStyleClock
+import com.shiny.music.ui.liquid.player.styles.rememberStyleTones
+import com.shiny.music.ui.menu.PlayerMenu
+import com.shiny.music.ui.utils.resize
+import com.shiny.music.utils.dataStore
+import com.shiny.music.utils.rememberPreference
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * The reels-style Now Playing: the cover fills the screen, a swipe up or down moves to the next
+ * or previous song, a tap plays or pauses, and the sung lyrics sit in the top half.
+ *
+ * Nothing here is new playback: a swipe calls the same `seekToNext()` / `seekToPrevious()` the
+ * transport buttons call, the tap calls `togglePlayPause()`, and like, queue, output, the
+ * seek bar, the volume slider and the song menu are the player's own components moved around.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun ReelsPlayer(sheet: BottomSheetState, navController: NavController, swipeAnywhere: Boolean = true) {
+    val playerConnection = LocalPlayerConnection.current ?: return
+    val context = LocalContext.current
+    val menuState = LocalMenuState.current
+    val haptics = LocalHapticFeedback.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+
+    val metadata by playerConnection.mediaMetadata.collectAsState()
+    val isPlaying by playerConnection.isPlaying.collectAsState()
+    val canPrevious by playerConnection.canSkipPrevious.collectAsState()
+    val canNext by playerConnection.canSkipNext.collectAsState()
+    val currentSong by playerConnection.currentSong.collectAsState()
+    val lyricsEntity by playerConnection.currentLyrics.collectAsState()
+    val liked = currentSong?.song?.liked == true
+    val neighbours = rememberQueueNeighbours(playerConnection)
+    val showVolume by rememberPreference(LiquidPrefs.ShowVolume, true)
+    val highlightPref by rememberPreference(LiquidPrefs.LyricHighlight, "")
+    val legacyWord by rememberPreference(LiquidPrefs.WordByWord, true)
+
+    val clock = rememberStyleClock(sheet.isExpanded, isPlaying, metadata, fast = true)
+    val tones = rememberStyleTones(metadata?.thumbnailUrl)
+
+    var showOutput by remember { mutableStateOf(false) }
+    var moreOpen by remember { mutableStateOf(false) }
+    var volumeOpen by remember { mutableStateOf(false) }
+    var queueOpen by remember { mutableStateOf(false) }
+    var lyricsOpen by remember { mutableStateOf(false) }
+    var framing by remember { mutableStateOf(false) }
+
+    // Where the cover sits when it is wider than the screen: -1 shows its left edge, 1 its
+    // right. Remembered per song.
+    var cropBias by remember { mutableFloatStateOf(0f) }
+    val cropKey = remember(metadata?.id) { floatPreferencesKey("reelsCrop_" + (metadata?.id ?: "none")) }
+    LaunchedEffect(cropKey) {
+        cropBias = runCatching { context.dataStore.data.first()[cropKey] }.getOrNull() ?: 0f
+    }
+
+    LaunchedEffect(sheet.isExpanded) {
+        if (!sheet.isExpanded) {
+            moreOpen = false
+            volumeOpen = false
+            queueOpen = false
+            lyricsOpen = false
+            framing = false
+        }
+    }
+    BackHandler(enabled = sheet.isExpanded && framing) { framing = false }
+    BackHandler(enabled = sheet.isExpanded && !framing && (queueOpen || lyricsOpen)) {
+        queueOpen = false
+        lyricsOpen = false
+    }
+    BackHandler(enabled = sheet.isExpanded && !framing && !queueOpen && !lyricsOpen) { sheet.collapseSoft() }
+
+    // The cover fills the screen, so the status bar icons stay light over it.
+    val applied = sheet.isExpanded
+    DisposableEffect(applied) {
+        val window = (context as? android.app.Activity)?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        val wasLight = controller?.isAppearanceLightStatusBars
+        if (applied) controller?.isAppearanceLightStatusBars = false
+        onDispose {
+            if (wasLight != null && applied) controller.isAppearanceLightStatusBars = wasLight
+        }
+    }
+
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    // Holding for a full second (not the usual 0.4 s) starts framing the cover.
+    val baseConfig = LocalViewConfiguration.current
+    val slowHold = remember(baseConfig) {
+        object : ViewConfiguration by baseConfig {
+            override val longPressTimeoutMillis: Long get() = 1000L
+        }
+    }
+
+    val pager = rememberPagerState(initialPage = 1) { 3 }
+    LaunchedEffect(pager, playerConnection) {
+        snapshotFlow { pager.settledPage }.collect { page ->
+            if (page == 1) return@collect
+            val before = playerConnection.mediaMetadata.value?.id
+            if (page == 2 && canNext) playerConnection.seekToNext()
+            if (page == 0 && canPrevious) playerConnection.seekToPrevious()
+            // Hold the neighbour's cover on screen until the new song has taken over, then
+            // re-centre without a visible jump.
+            withTimeoutOrNull(900) { playerConnection.mediaMetadata.first { it?.id != before } }
+            pager.scrollToPage(1)
+        }
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(tones.light, tones.dark))),
+    ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val screenW = constraints.maxWidth.toFloat()
+            val screenH = constraints.maxHeight.toFloat()
+            val overflow = (screenH - screenW).coerceAtLeast(1f)
+
+            CompositionLocalProvider(LocalViewConfiguration provides slowHold) {
+                VerticalPager(
+                    state = pager,
+                    userScrollEnabled = !framing && !queueOpen && !lyricsOpen && (canPrevious || canNext),
+                    beyondViewportPageCount = 1,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(framing, queueOpen, lyricsOpen) {
+                            detectTapGestures(
+                                onTap = { if (!framing && !queueOpen && !lyricsOpen) playerConnection.togglePlayPause() },
+                                onLongPress = {
+                                    if (!queueOpen && !lyricsOpen) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        framing = true
+                                    }
+                                },
+                            )
+                        },
+                ) { page ->
+                    val model: Any? = when (page) {
+                        0 -> neighbours.first?.model
+                        2 -> neighbours.second?.model
+                        else -> metadata?.thumbnailUrl?.resize(1080, 1080)
+                    }
+                    if (model != null) {
+                        AsyncImage(
+                            model = model,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            alignment = BiasAlignment(if (page == 1) cropBias else 0f, 0f),
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+            }
+
+            // Framing: drag sideways to slide the cover; the position is saved for this song.
+            if (framing) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.25f))
+                        .pointerInput(overflow) {
+                            detectHorizontalDragGestures(
+                                onDragEnd = {
+                                    val bias = cropBias
+                                    scope.launch { runCatching { context.dataStore.edit { it[cropKey] = bias } } }
+                                },
+                            ) { change, dragAmount ->
+                                change.consume()
+                                // Dragging right slides the picture right, so more of its left side shows.
+                                cropBias = (cropBias - dragAmount / (overflow / 2f)).coerceIn(-1f, 1f)
+                            }
+                        },
+                )
+                Column(
+                    Modifier
+                        .align(Alignment.Center)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color.Black.copy(alpha = 0.45f))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) { framing = false }
+                        .padding(horizontal = 22.dp, vertical = 14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text("Drag to move the cover", style = PlayerType.stageArtist, color = Color.White)
+                    Spacer(Modifier.height(4.dp))
+                    Text("Tap here when done", style = PlayerType.stageArtist, color = Color.White.copy(alpha = 0.7f))
+                }
+            }
+        }
+
+        // Legibility scrims for the lyrics above and the controls below.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.5f)
+                .align(Alignment.TopCenter)
+                .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent))),
+        )
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.42f)
+                .align(Alignment.BottomCenter)
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)))),
+        )
+
+        AnimatedVisibility(
+            visible = !framing,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Box(Modifier.fillMaxSize()) {
+                // Top bar: close at the left, the song menu at the right.
+                Box(
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .padding(top = statusTop + 6.dp, start = 12.dp),
+                ) {
+                    StageGlassButton(
+                        icon = Icons.Rounded.KeyboardArrowDown,
+                        label = "Close",
+                        iconSize = 24.dp,
+                        onClick = { sheet.collapseSoft() },
+                    )
+                }
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = statusTop + 6.dp, end = 12.dp),
+                ) {
+                    StageGlassButton(
+                        icon = Icons.Rounded.MoreHoriz,
+                        label = stringResource(R.string.liquid_more_options),
+                        iconSize = 22.dp,
+                        onClick = { moreOpen = !moreOpen },
+                    )
+                    PlayerMoreMenu(
+                        expanded = moreOpen,
+                        onDismiss = { moreOpen = false },
+                        onOtherMenu = {
+                            menuState.show {
+                                PlayerMenu(
+                                    mediaMetadata = metadata,
+                                    navController = navController,
+                                    playerBottomSheetState = sheet,
+                                    onDismiss = menuState::dismiss,
+                                )
+                            }
+                        },
+                    )
+                }
+
+                // Lyrics: three lines in the top half; a tap opens the full lyrics page.
+                if (!queueOpen && !lyricsOpen) {
+                    ReelsLyricsPreview(
+                        raw = lyricsEntity?.lyrics?.trim(),
+                        positionProvider = { clock.positionMs + (currentSong?.song?.lyricsOffset ?: 0).toLong() },
+                        highlightPref = highlightPref,
+                        legacyWord = legacyWord,
+                        onOpen = { lyricsOpen = true },
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(top = statusTop + 72.dp, start = 22.dp, end = 22.dp)
+                            .fillMaxWidth()
+                            .fillMaxHeight(0.4f),
+                    )
+                }
+
+                // Bottom block: title and artist with like and queue, the seek bar, then volume and cast.
+                Column(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(start = 22.dp, end = 22.dp, bottom = navBottom + 18.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = metadata?.title.orEmpty(),
+                                style = PlayerType.stageTitle.copy(fontSize = 22.sp, lineHeight = 27.sp),
+                                color = NowPlayingInk.primary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = metadata?.artists?.joinToString { it.name }.orEmpty(),
+                                style = PlayerType.stageArtist,
+                                color = NowPlayingInk.secondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        StageGlassButton(
+                            icon = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                            label = stringResource(if (liked) R.string.liked else R.string.like),
+                            iconSize = 20.dp,
+                            onClick = { playerConnection.toggleLike() },
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        StageGlassButton(
+                            icon = LiquidIcons.Queue,
+                            label = stringResource(R.string.queue),
+                            iconSize = 20.dp,
+                            onClick = { queueOpen = true },
+                        )
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    LiquidScrubber(
+                        positionProvider = { clock.positionMs },
+                        durationProvider = { clock.durationMs },
+                        onSeek = { target ->
+                            clock.moved(target)
+                            playerConnection.seekTo(target)
+                        },
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (showVolume) {
+                            StageGlassButton(
+                                icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                                label = stringResource(R.string.volume),
+                                iconSize = 20.dp,
+                                onClick = { volumeOpen = !volumeOpen },
+                            )
+                            AnimatedVisibility(
+                                visible = volumeOpen,
+                                enter = fadeIn() + expandHorizontally(),
+                                exit = fadeOut() + shrinkHorizontally(),
+                                modifier = Modifier.weight(1f, fill = false),
+                            ) {
+                                LiquidVolumeSlider(Modifier.width(180.dp).padding(horizontal = 8.dp))
+                            }
+                        }
+                        StageGlassButton(
+                            icon = LiquidIcons.Output,
+                            label = stringResource(R.string.liquid_audio_output),
+                            iconSize = 20.dp,
+                            onClick = { showOutput = true },
+                        )
+                    }
+                }
+            }
+        }
+
+        // Full lyrics and the queue open as Shiny's own panes over the cover.
+        if (lyricsOpen || queueOpen) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Brush.verticalGradient(listOf(tones.dark.copy(alpha = 0.94f), Color.Black.copy(alpha = 0.96f))))
+                    .pointerInput(Unit) { detectTapGestures { } },
+            ) {
+                val padding = androidx.compose.foundation.layout.PaddingValues(top = statusTop + 72.dp, bottom = navBottom + 24.dp)
+                val noNestedScroll = remember { object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {} }
+                if (lyricsOpen) {
+                    LiquidLyricsPane(
+                        metadata = metadata,
+                        positionProvider = { clock.positionMs },
+                        onSeek = { target ->
+                            clock.moved(target)
+                            playerConnection.seekTo(target)
+                        },
+                        contentPadding = padding,
+                        nestedScrollConnection = noNestedScroll,
+                        horizontalPadding = 8.dp,
+                    )
+                } else {
+                    LiquidQueuePane(
+                        contentPadding = padding,
+                        nestedScrollConnection = noNestedScroll,
+                        backdrop = null,
+                        compact = true,
+                    )
+                }
+                Box(
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .padding(top = statusTop + 6.dp, start = 12.dp),
+                ) {
+                    StageGlassButton(
+                        icon = Icons.Rounded.KeyboardArrowDown,
+                        label = "Close",
+                        iconSize = 24.dp,
+                        onClick = {
+                            lyricsOpen = false
+                            queueOpen = false
+                        },
+                    )
+                }
+            }
+        }
+    }
+
+    if (showOutput) {
+        AudioDeviceBottomSheet(onDismiss = { showOutput = false })
+    }
+}
+
+/**
+ * The previous, current and next lyric line, left-aligned. The current line is bright and,
+ * when the lyrics carry real word timings (or the user asked for word by word), fills word by
+ * word; otherwise the whole line is lit. The block stays put and the lines slide as the song moves.
+ */
+@Composable
+private fun ReelsLyricsPreview(
+    raw: String?,
+    positionProvider: () -> Long,
+    highlightPref: String,
+    legacyWord: Boolean,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val lines = remember(raw) {
+        if (raw.isNullOrBlank() || raw == com.shiny.music.db.entities.LyricsEntity.LYRICS_NOT_FOUND || !raw.contains(SyncedTag)) {
+            emptyList()
+        } else {
+            LyricsUtils.parseLyrics(raw).filter { it.text.isNotBlank() }.sortedBy { it.time }
+        }
+    }
+    // Nothing to show for songs without synced lyrics: the cover stays clean.
+    if (lines.isEmpty()) return
+
+    val hasRealWords = remember(lines) { lines.any { !it.words.isNullOrEmpty() } }
+    val wordFill = when (highlightPref) {
+        "word" -> true
+        "line" -> false
+        "auto" -> hasRealWords
+        else -> legacyWord && hasRealWords
+    }
+
+    val position = positionProvider()
+    val index = LyricsUtils.findCurrentLineIndex(lines, position)
+
+    Box(
+        modifier.clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            onClick = onOpen,
+        ),
+        contentAlignment = Alignment.TopStart,
+    ) {
+        AnimatedContent(
+            targetState = index,
+            transitionSpec = {
+                (slideInVertically { it / 4 } + fadeIn()) togetherWith (slideOutVertically { -it / 4 } + fadeOut())
+            },
+            label = "reelsLyrics",
+        ) { shown ->
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                lines.getOrNull(shown - 1)?.let { ReelsLine(it, state = LineState.Past, position = position, wordFill = false) }
+                lines.getOrNull(shown)?.let { ReelsLine(it, state = LineState.Current, position = position, wordFill = wordFill) }
+                lines.getOrNull(shown + 1)?.let { ReelsLine(it, state = LineState.Next, position = position, wordFill = false) }
+            }
+        }
+    }
+}
+
+private val SyncedTag = Regex("\\[\\d+:\\d+")
+
+private enum class LineState { Past, Current, Next }
+
+@Composable
+private fun ReelsLine(entry: LyricsEntry, state: LineState, position: Long, wordFill: Boolean) {
+    val bright = NowPlayingInk.primary
+    val dim = bright.copy(alpha = 0.42f)
+    val size = if (state == LineState.Current) 26.sp else 20.sp
+    val text: AnnotatedString = if (state == LineState.Current && wordFill && !entry.words.isNullOrEmpty()) {
+        buildAnnotatedString {
+            entry.words.orEmpty().forEachIndexed { i, word ->
+                val sung = position >= (word.startTime * 1000.0).toLong()
+                withStyle(SpanStyle(color = if (sung) bright else dim)) {
+                    append(word.text)
+                    if (i < entry.words.orEmpty().lastIndex) append(" ")
+                }
+            }
+        }
+    } else {
+        AnnotatedString(entry.text)
+    }
+    Text(
+        text = text,
+        style = PlayerType.stageTitle.copy(
+            fontSize = size,
+            lineHeight = size * 1.2f,
+            fontWeight = if (state == LineState.Current) FontWeight.ExtraBold else FontWeight.SemiBold,
+        ),
+        color = if (state == LineState.Current) bright else dim,
+        textAlign = TextAlign.Start,
+        maxLines = 3,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}

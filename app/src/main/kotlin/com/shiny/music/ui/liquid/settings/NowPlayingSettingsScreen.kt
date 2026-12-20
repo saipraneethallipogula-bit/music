@@ -13,6 +13,7 @@ fun NowPlayingSettingsScreen(navController: NavController) {
     var motionCovers by rememberPreference(LiquidPrefs.MotionArtwork, true)
     var appleCovers by rememberPreference(LiquidPrefs.AppleCovers, true)
     var showVolume by rememberPreference(LiquidPrefs.ShowVolume, true)
+    var reelsPlayer by rememberPreference(LiquidPrefs.ReelsPlayer, true)
     var keepScreenOn by rememberPreference(KeepScreenOn, false)
 
     SettingsPage(title = "Now Playing", navController = navController) {
@@ -39,6 +40,12 @@ fun NowPlayingSettingsScreen(navController: NavController) {
 
         item(key = "controls") {
             SettingsSection(title = "Controls") {
+                SettingsToggleRow(
+                    title = "Reels player",
+                    subtitle = "Full-screen cover: swipe up or down to change song, tap to play or pause",
+                    checked = reelsPlayer,
+                    onCheckedChange = { reelsPlayer = it },
+                )
                 SettingsToggleRow(
                     title = "Volume slider",
                     checked = showVolume,
