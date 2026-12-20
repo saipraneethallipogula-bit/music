@@ -92,8 +92,33 @@ val YtmSyncKey = booleanPreferencesKey("ytmSync")
 val AudioQualityKey = stringPreferencesKey("audioQuality")
 val IpVersionKey = stringPreferencesKey("ipVersion")
 
-enum class AudioQuality {
-    OPUS,
+enum class AudioQuality(
+    val label: String,
+    val bitrateKbps: Int?,
+    val megabytesPerHour: Int?,
+    val bitrateCeiling: Int,
+) {
+    DATA_SAVER("Data Saver", 50, 22, 50_000),
+    LOW("Low", 70, 32, 70_000),
+    NORMAL("Normal", 128, 58, 128_000),
+    HIGH("High", 160, 72, 160_000),
+    MAX("Max", 256, 115, Int.MAX_VALUE),
+    AUTO("Auto", null, null, Int.MAX_VALUE);
+
+    val subtitle: String
+        get() = when (this) {
+            AUTO -> "High on Wi-Fi · Low on mobile data"
+            MAX -> "Up to 256 kbps · ~115 MB/hour"
+            else -> "≈ $bitrateKbps kbps · ~${megabytesPerHour} MB/hour"
+        }
+
+    companion object {
+        /** OPUS was the only quality in older builds; preserve its effective behaviour. */
+        fun fromPreference(value: String?): AudioQuality = when (value) {
+            "OPUS" -> HIGH
+            else -> entries.firstOrNull { it.name == value } ?: HIGH
+        }
+    }
 }
 
 val DownloadQualityKey = stringPreferencesKey("downloadQuality")
