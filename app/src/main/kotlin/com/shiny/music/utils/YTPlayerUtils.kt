@@ -607,7 +607,7 @@ object YTPlayerUtils {
                     continue
                 }
 
-                Timber.tag(logTag).d("Format found: ${format.mimeType}, bitrate: ${format.bitrate}")
+                Timber.tag(logTag).d("Format found: itag=${format.itag}, ${format.mimeType}, bitrate=${format.bitrate}")
 
                 // Which of the three sources produced the URL is decisive: a format's own `url`
                 // is pre-signed, a `signatureCipher` needs the WebView deobfuscator, and NewPipe
@@ -990,7 +990,7 @@ object YTPlayerUtils {
         }
 
         if (format != null) {
-            Timber.tag(logTag).d("Selected format: ${format.mimeType}, bitrate: ${format.bitrate}")
+            Timber.tag(logTag).d("Selected format: itag=${format.itag}, ${format.mimeType}, bitrate=${format.bitrate}")
         } else {
             Timber.tag(logTag).d("No suitable audio format found")
         }
