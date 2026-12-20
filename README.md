@@ -9,11 +9,6 @@ Millions of songs from YouTube Music, lyrics that fill word by word, offline dow
 No ads, no subscription, and no account needed.</p>
 
 <p>
-<a href="https://github.com/lastdaytheOG/Shiny/releases/latest"><img alt="Download" src="https://img.shields.io/badge/Download-APK-fa2d48?style=for-the-badge&logo=android&logoColor=white"/></a>
-<a href="https://shinymusic.in"><img alt="Website" src="https://img.shields.io/badge/Website-shinymusic.in-111111?style=for-the-badge"/></a>
-</p>
-
-<p>
 <a href="https://github.com/lastdaytheOG/Shiny/actions/workflows/android-build.yml"><img alt="Build" src="https://github.com/lastdaytheOG/Shiny/actions/workflows/android-build.yml/badge.svg"/></a>
 <a href="https://github.com/lastdaytheOG/Shiny/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/lastdaytheOG/Shiny?style=flat&color=f5c518"/></a>
 <a href="LICENSE"><img alt="License GPL-3.0" src="https://img.shields.io/badge/License-GPL--3.0-blue"/></a>
@@ -24,7 +19,6 @@ No ads, no subscription, and no account needed.</p>
 
 <p>
 <a href="#features">Features</a> ·
-<a href="#download">Download</a> ·
 <a href="#build-from-source">Build</a> ·
 <a href="#contributing">Contribute</a> ·
 <a href="#privacy">Privacy</a> ·
@@ -52,8 +46,6 @@ No ads, no subscription, and no account needed.</p>
 - **A refreshed interface** spans Home, Discover, Library, Search, Now Playing, Settings and Customisation, with more responsive motion.
 - **Playback starts sooner** from verified stream metadata, and partially downloaded tracks can preload.
 - **Choose a version** filters out unrelated artists with the same song title.
-
-[Read the release notes](https://shinymusic.in/#whats-new)
 
 ## Why Shiny
 
@@ -113,34 +105,6 @@ If Shiny earns a place on your phone, a ⭐ on this repository helps other peopl
 - **Make Now Playing yours:** artwork style, atmosphere, glow, glass finish, motion, page transitions and interface size.
 - **Four home-screen widgets.**
 - **50+ interface languages.** Some translations are partial.
-
----
-
-## Download
-
-Get the latest APK from **[Releases](https://github.com/lastdaytheOG/Shiny/releases/latest)** or **[shinymusic.in](https://shinymusic.in)**.
-
-- **Requirements:** Android 8.0 or newer.
-- **Which APK:** the `universal` APK works on every phone.
-- **Updates:** Shiny checks GitHub Releases for new versions. You can turn this off in *Settings → About*.
-
-<details>
-<summary><b>Verify the APK</b></summary>
-<br/>
-
-Official releases are signed with the Shiny key. Check the certificate before installing:
-
-```bash
-apksigner verify --print-certs Shiny-*.apk
-```
-
-The SHA-256 digest must be:
-
-```
-F3:70:1C:9C:1C:87:54:F4:79:A9:D2:20:D6:E6:56:B1:12:1C:CA:43:B6:1C:7B:BE:FD:15:D8:32:A8:2B:19:46
-```
-
-</details>
 
 ---
 
