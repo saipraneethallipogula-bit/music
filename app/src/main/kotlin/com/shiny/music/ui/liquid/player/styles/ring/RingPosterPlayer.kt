@@ -529,8 +529,10 @@ private fun CoverGradientBackdrop(url: String?, width: Dp, height: Dp, showing: 
             .build()
     }
     Box {
-        val shader = warpShader
-        if (shader != null && android.os.Build.VERSION.SDK_INT >= 33) {
+        // Read the shader only on API 33+: touching the property loads android.graphics.RuntimeShader,
+        // which does not exist on older phones and crashed Android 10 when this style was drawn.
+        val shader = if (android.os.Build.VERSION.SDK_INT >= 33) warpShader else null
+        if (shader != null) {
             val shaderBrush = remember(shader) { ShaderBrush(shader) }
             val bitmap by produceState<Bitmap?>(null, request) {
                 value = withContext(Dispatchers.Default) {

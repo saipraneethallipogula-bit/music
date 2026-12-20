@@ -12,11 +12,11 @@ object SettingsVisibility {
      * Every lyrics option: Now Playing → Lyrics (and the pages it leads to), Content → Lyrics
      * providers, and Playback → Prepare its lyrics too. Lyrics themselves are unaffected.
      */
-    const val LYRICS = false
+    const val LYRICS = true
 
     /** Content → Logs → Playback logs. Playback is still logged; only the viewer is hidden. */
-    const val PLAYBACK_LOGS = false
+    const val PLAYBACK_LOGS = true
 
     /** The Advanced page (stream resolver, block screenshots). Both keep their saved values. */
-    const val ADVANCED = false
+    const val ADVANCED = true
 }
