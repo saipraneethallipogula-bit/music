@@ -216,6 +216,9 @@ fun LiquidPlayerSheet(
         rememberPreference(com.shiny.music.ui.liquid.customize.CustomizePrefs.SwipeDownAnywhere, true).value,
     )
     val style by com.shiny.music.ui.liquid.customize.rememberPlayerStyle()
+    val isLandscape = androidx.compose.ui.platform.LocalConfiguration.current.let {
+        it.screenWidthDp > it.screenHeightDp
+    }
     val statusBarShown by rememberPreference(com.shiny.music.ui.liquid.customize.CustomizePrefs.PlayerStatusBar, true)
     val navBarShown by rememberPreference(com.shiny.music.ui.liquid.customize.CustomizePrefs.PlayerNavBar, true)
     val hostContext = androidx.compose.ui.platform.LocalContext.current
@@ -304,10 +307,10 @@ fun LiquidPlayerSheet(
                     shape = if (radius == 1f) openShape else RoundedCornerShape(topStart = 34.dp * radius, topEnd = 34.dp * radius)
                     clip = radius > 0f
                 }
-                .pointerInput(state, style) {
+                .pointerInput(state, style, isLandscape) {
                     var follows = true
                     detectVerticalDragGestures(
-                        onDragStart = { start -> follows = style != com.shiny.music.ui.liquid.customize.PlayerStyle.Reels && !studio.engaged && (anywhere || start.y < size.height * TopCloseZone) },
+                        onDragStart = { start -> follows = (style != com.shiny.music.ui.liquid.customize.PlayerStyle.Reels || isLandscape) && !studio.engaged && (anywhere || start.y < size.height * TopCloseZone) },
                         onVerticalDrag = { change, dragAmount ->
                             if (!follows) return@detectVerticalDragGestures
                             velocityTracker.addPointerInputChange(change)
@@ -337,10 +340,7 @@ fun LiquidPlayerSheet(
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 Box(Modifier.fillMaxSize().studioSheetLayer(studio)) {
                     androidx.compose.runtime.CompositionLocalProvider(com.shiny.music.ui.liquid.player.styles.LocalEditPlayer provides editPlayer) {
-                        val landscape = androidx.compose.ui.platform.LocalConfiguration.current.let {
-                            it.screenWidthDp > it.screenHeightDp
-                        }
-                        if (style == com.shiny.music.ui.liquid.customize.PlayerStyle.Reels && !landscape) {
+                        if (style == com.shiny.music.ui.liquid.customize.PlayerStyle.Reels && !isLandscape) {
                             androidx.compose.runtime.SideEffect { stageVisible = false }
                             ReelsPlayer(sheet = state, navController = navController)
                         } else if (style.alternate && style != com.shiny.music.ui.liquid.customize.PlayerStyle.Reels) {
