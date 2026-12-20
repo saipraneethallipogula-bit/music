@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -38,7 +36,6 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -145,12 +142,10 @@ internal fun ReelsPlayer(
     var queueOpen by remember { mutableStateOf(false) }
     BackHandler(enabled = sheet.isExpanded && queueOpen) { queueOpen = false }
 
-    val isPlayingNow by playerConnection.isPlaying.collectAsState()
-
     Box(Modifier.fillMaxSize()) {
         NowPlayingBackground(
             backdrop = backdrop,
-            playing = isPlayingNow,
+            playing = isPlaying,
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -247,7 +242,7 @@ internal fun ReelsPlayer(
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = metadata?.artist.orEmpty(),
+                        text = metadata?.artists?.joinToString { it.name }.orEmpty(),
                         style = PlayerType.stageArtist,
                         color = NowPlayingInk.secondary,
                         maxLines = 1,
