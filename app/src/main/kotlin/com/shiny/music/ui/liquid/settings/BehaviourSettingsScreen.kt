@@ -15,6 +15,8 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.shiny.music.R
 import com.shiny.music.constants.AppLanguageKey
+import com.shiny.music.constants.AudioQuality
+import com.shiny.music.constants.AudioQualityKey
 import com.shiny.music.constants.AutoSkipNextOnErrorKey
 import com.shiny.music.constants.ContentCountryKey
 import com.shiny.music.constants.CountryCodeToName
@@ -37,6 +39,7 @@ import kotlin.math.roundToInt
 fun BehaviourSettingsScreen(navController: NavController) {
     val context = LocalContext.current
     var dataSaver by rememberPreference(DataSaverEnabledKey, false)
+    var audioQualityName by rememberPreference(AudioQualityKey, AudioQuality.OPUS.name)
     var skipSilence by rememberPreference(SkipSilenceKey, false)
     var historySeconds by rememberPreference(HistoryDuration, 30f)
     var skipOnError by rememberPreference(AutoSkipNextOnErrorKey, true)
@@ -54,9 +57,22 @@ fun BehaviourSettingsScreen(navController: NavController) {
             SettingsSection(title = "Playback") {
                 SettingsToggleRow(
                     title = "Data Saver",
-                    subtitle = "Turns off preloading, animated covers and videos",
+                    subtitle = "Turns off preloading, animated covers and videos (bitrate is set below)",
                     checked = dataSaver,
                     onCheckedChange = { dataSaver = it },
+                )
+                SettingsChoiceRow(
+                    title = "Bitrate",
+                    subtitle = "Lower it to use less mobile data. Applies from the next song; downloads stay at best quality",
+                    options = listOf(
+                        AudioQuality.DATA_SAVER, AudioQuality.LOW, AudioQuality.NORMAL,
+                        AudioQuality.HIGH, AudioQuality.MAX, AudioQuality.AUTO,
+                    ),
+                    selected = AudioQuality.entries.firstOrNull { it.name == audioQualityName }
+                        .let { if (it == null || it == AudioQuality.OPUS) AudioQuality.MAX else it },
+                    label = { it.label },
+                    optionSubtitle = { "${it.approxKbps} · ${it.approxMbPerHour}" },
+                    onSelect = { audioQualityName = it.name },
                 )
                 SettingsToggleRow(
                     title = "Skip silence",

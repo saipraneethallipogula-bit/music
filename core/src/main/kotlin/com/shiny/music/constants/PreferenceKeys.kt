@@ -92,8 +92,22 @@ val YtmSyncKey = booleanPreferencesKey("ytmSync")
 val AudioQualityKey = stringPreferencesKey("audioQuality")
 val IpVersionKey = stringPreferencesKey("ipVersion")
 
-enum class AudioQuality {
-    OPUS,
+/**
+ * Streaming bitrate. [targetBitrate] is what the stream picker aims for (bits per second); the
+ * available stream closest to it wins. `null` means the best stream on offer.
+ *
+ * [OPUS] is the legacy value every earlier install has saved (and what downloads still use): it
+ * means "best available", exactly as before, and is shown as [MAX] in settings.
+ * [AUTO] is [HIGH] on an unmetered connection and [LOW] on mobile data.
+ */
+enum class AudioQuality(val targetBitrate: Int?, val label: String, val approxKbps: String, val approxMbPerHour: String) {
+    OPUS(null, "Maximum", "best available", "up to 115 MB/h"),
+    DATA_SAVER(50_000, "Data saver", "about 50 kbps", "about 22 MB/h"),
+    LOW(70_000, "Low", "about 70 kbps", "about 32 MB/h"),
+    NORMAL(128_000, "Normal", "about 128 kbps", "about 58 MB/h"),
+    HIGH(160_000, "High", "about 160 kbps", "about 72 MB/h"),
+    MAX(null, "Maximum", "best available", "up to 115 MB/h"),
+    AUTO(null, "Auto", "High on Wi-Fi, Low on mobile data", "varies"),
 }
 
 val DownloadQualityKey = stringPreferencesKey("downloadQuality")

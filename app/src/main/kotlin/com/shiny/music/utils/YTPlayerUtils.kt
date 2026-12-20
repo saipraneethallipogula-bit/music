@@ -965,8 +965,20 @@ object YTPlayerUtils {
         val format = if (preferSmallStream) {
             audio?.minByOrNull { it.bitrate - (if (it.mimeType.startsWith("audio/webm")) 1024 else 0) }
         } else {
-            audio?.maxByOrNull {
-                it.bitrate * 1 + (if (it.mimeType.startsWith("audio/webm")) 10240 else 0)
+            val target = when (audioQuality) {
+                AudioQuality.AUTO ->
+                    (if (connectivityManager.isActiveNetworkMetered) AudioQuality.LOW else AudioQuality.HIGH).targetBitrate
+                else -> audioQuality.targetBitrate
+            }
+            if (target == null) {
+                audio?.maxByOrNull {
+                    it.bitrate * 1 + (if (it.mimeType.startsWith("audio/webm")) 10240 else 0)
+                }
+            } else {
+                // The stream whose bitrate is nearest the tier's target; Opus wins a near tie.
+                audio?.minByOrNull {
+                    kotlin.math.abs(it.bitrate - target) - (if (it.mimeType.startsWith("audio/webm")) 4096 else 0)
+                }
             }
         }
 

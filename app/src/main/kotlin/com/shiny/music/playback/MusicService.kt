@@ -619,7 +619,7 @@ class MusicService :
         cachedDiscordShowWhenPaused = read(DiscordShowWhenPausedKey, false)
         cachedInitialPlayerVolume = read(PlayerVolumeKey, 1f)
         val rawQuality = runCatching { prefs[AudioQualityKey] }.getOrNull().toEnum(com.shiny.music.constants.AudioQuality.OPUS)
-        audioQuality = if (cachedDataSaver) com.shiny.music.constants.AudioQuality.OPUS else rawQuality
+        audioQuality = rawQuality
         ipVersion = runCatching { prefs[IpVersionKey] }.getOrNull().toEnum(IpVersion.AUTO)
     }
 
@@ -850,8 +850,8 @@ class MusicService :
                     val quality = qualityStr?.let { value ->
                         com.shiny.music.constants.AudioQuality.entries.find { enumVal -> enumVal.name == value }
                     } ?: com.shiny.music.constants.AudioQuality.OPUS
-                    val dataSaver = it[com.shiny.music.constants.DataSaverEnabledKey] ?: false
-                    if (dataSaver) com.shiny.music.constants.AudioQuality.OPUS else quality
+                    // Data Saver no longer forces a quality: the bitrate setting is the choice.
+                    quality
                 }
                 .distinctUntilChanged()
                 .collect { newQuality ->
