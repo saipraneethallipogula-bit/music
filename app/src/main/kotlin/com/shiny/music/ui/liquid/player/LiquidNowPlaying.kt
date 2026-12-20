@@ -339,7 +339,7 @@ fun LiquidPlayerSheet(
                     androidx.compose.runtime.CompositionLocalProvider(com.shiny.music.ui.liquid.player.styles.LocalEditPlayer provides editPlayer) {
                         if (style == com.shiny.music.ui.liquid.customize.PlayerStyle.Reels) {
                             androidx.compose.runtime.SideEffect { stageVisible = false }
-                            ReelsPlayer()
+                            ReelsPlayer(sheet = state, navController = navController)
                         } else if (style.alternate) {
                             androidx.compose.runtime.SideEffect { stageVisible = false }
                             com.shiny.music.ui.liquid.player.styles.AlternatePlayer(style = style, sheet = state, navController = navController, swipeAnywhere = anywhere)
