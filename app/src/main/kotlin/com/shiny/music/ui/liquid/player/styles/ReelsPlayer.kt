@@ -1,40 +1,97 @@
 package com.shiny.music.ui.liquid.player.styles
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavController
 import com.shiny.music.LocalPlayerConnection
+import com.shiny.music.shinymusic.AudioDeviceBottomSheet
+import com.shiny.music.together.TogetherSession
+import com.shiny.music.ui.component.BottomSheetState
+import com.shiny.music.ui.component.LocalMenuState
 import com.shiny.music.ui.liquid.Artwork
+import com.shiny.music.ui.liquid.LiquidIcons
 import com.shiny.music.ui.liquid.LiquidPrefs
-import com.shiny.music.ui.liquid.player.NowPlayingBackground
+import com.shiny.music.ui.liquid.player.LiquidScrubber
+import com.shiny.music.ui.liquid.player.LiquidVolumeSlider
+import com.shiny.music.ui.liquid.player.NowPlayingInk
+import com.shiny.music.ui.liquid.player.PlayerType
+import com.shiny.music.ui.liquid.player.StageGlassButton
+import com.shiny.music.ui.liquid.player.LiquidQueuePane
 import com.shiny.music.ui.liquid.player.rememberAppleCover
 import com.shiny.music.ui.liquid.player.rememberNowPlayingBackdrop
+import com.shiny.music.ui.liquid.player.NowPlayingBackground
+import com.shiny.music.ui.menu.PlayerMenu
+import com.shiny.music.ui.liquid.together.LocalTogether
 import com.shiny.music.artwork.ArtworkMatcher
 import com.shiny.music.utils.rememberPreference
 import com.shiny.music.ui.utils.resize
+import kotlinx.coroutines.delay
 
 /**
  * Reels player presentation.
  *
- * Phase B establishes the edge-to-edge artwork stage and Shiny's existing artwork scrims.
- * Playback, gestures, lyrics and controls are intentionally added in later phases.
+ * Phase B provides the full-screen artwork stage. Phase C places Shiny's existing
+ * player controls over it without changing their playback actions or visual components.
  */
 @Composable
-internal fun ReelsPlayer() {
+internal fun ReelsPlayer(
+    sheet: BottomSheetState,
+    navController: NavController,
+) {
     val playerConnection = LocalPlayerConnection.current ?: return
+    val menuState = LocalMenuState.current
     val metadata by playerConnection.mediaMetadata.collectAsState()
+    val currentSong by playerConnection.currentSong.collectAsState()
+    val isPlaying by playerConnection.isPlaying.collectAsState()
+    val together = LocalTogether.current
+    val togetherState by (together?.state?.collectAsState() ?: remember { mutableStateOf(TogetherSession.State()) })
+    val controlsEnabled = !(togetherState.isGuest && !togetherState.canControl && !togetherState.following)
+
     val artworkUrl = metadata?.thumbnailUrl
     val context = LocalContext.current
 
@@ -58,15 +115,42 @@ internal fun ReelsPlayer() {
         appleCover?.large ?: artworkUrl?.resize(1080, 1080) ?: artworkUrl
     }
 
-    // Keep Shiny's artwork-derived background alive behind the cover while it loads.
     val backdropUrl = appleCover?.small ?: artworkUrl
     val backdrop = rememberNowPlayingBackdrop(backdropUrl)
-    val isPlaying by playerConnection.isPlaying.collectAsState()
+
+    // The player remains the single source of truth for seek position and duration.
+    val position = remember { mutableLongStateOf(0L) }
+    val duration = remember { mutableLongStateOf(0L) }
+    LaunchedEffect(metadata?.id, isPlaying) {
+        while (true) {
+            position.longValue = playerConnection.player.currentPosition.coerceAtLeast(0L)
+            duration.longValue = playerConnection.player.duration.takeIf { it > 0L } ?: 0L
+            delay(if (isPlaying) 200L else 500L)
+        }
+    }
+    val positionProvider = remember { { position.longValue } }
+    val durationProvider = remember { { duration.longValue } }
+
+    val liked = currentSong?.song?.liked == true
+    val showVolume by rememberPreference(LiquidPrefs.ShowVolume, true)
+    var volumeExpanded by remember { mutableStateOf(false) }
+    LaunchedEffect(volumeExpanded) {
+        if (volumeExpanded) {
+            delay(4_500L)
+            volumeExpanded = false
+        }
+    }
+
+    var showOutputSheet by remember { mutableStateOf(false) }
+    var queueOpen by remember { mutableStateOf(false) }
+    BackHandler(enabled = sheet.isExpanded && queueOpen) { queueOpen = false }
+
+    val isPlayingNow by playerConnection.isPlaying.collectAsState()
 
     Box(Modifier.fillMaxSize()) {
         NowPlayingBackground(
             backdrop = backdrop,
-            playing = isPlaying,
+            playing = isPlayingNow,
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -80,7 +164,7 @@ internal fun ReelsPlayer() {
             modifier = Modifier.fillMaxSize(),
         )
 
-        // Top scrim: preserves contrast for the forthcoming close and menu controls.
+        // Top scrim: preserves contrast for the close and menu controls.
         Box(
             Modifier
                 .align(Alignment.TopCenter)
@@ -95,7 +179,7 @@ internal fun ReelsPlayer() {
                 )
         )
 
-        // Bottom scrim: preserves contrast for the forthcoming title and control block.
+        // Bottom scrim: preserves contrast for the title and control block.
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
@@ -109,5 +193,152 @@ internal fun ReelsPlayer() {
                     )
                 )
         )
+
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            StageGlassButton(
+                icon = Icons.Rounded.KeyboardArrowDown,
+                label = "Close player",
+                iconSize = 24.dp,
+                onClick = { sheet.collapseSoft() },
+            )
+            StageGlassButton(
+                icon = Icons.Rounded.MoreHoriz,
+                label = "More options",
+                iconSize = 23.dp,
+                onClick = {
+                    menuState.show {
+                        PlayerMenu(
+                            mediaMetadata = metadata,
+                            navController = navController,
+                            playerBottomSheetState = sheet,
+                            onDismiss = menuState::dismiss,
+                        )
+                    }
+                },
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(start = 24.dp, end = 24.dp, bottom = 14.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = metadata?.title.orEmpty(),
+                        style = PlayerType.stageTitle,
+                        color = NowPlayingInk.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = metadata?.artist.orEmpty(),
+                        style = PlayerType.stageArtist,
+                        color = NowPlayingInk.secondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                StageGlassButton(
+                    icon = if (liked) androidx.compose.material.icons.Icons.Rounded.Favorite else androidx.compose.material.icons.Icons.Rounded.FavoriteBorder,
+                    label = if (liked) "Unlike" else "Like",
+                    iconSize = 20.dp,
+                    onClick = { if (controlsEnabled) playerConnection.toggleLike() },
+                )
+                Spacer(Modifier.width(4.dp))
+                StageGlassButton(
+                    icon = LiquidIcons.Queue,
+                    label = "Queue",
+                    iconSize = 20.dp,
+                    onClick = { queueOpen = !queueOpen },
+                )
+            }
+
+            Spacer(Modifier.height(14.dp))
+            androidx.compose.runtime.key(metadata?.id) {
+                LiquidScrubber(
+                    positionProvider = positionProvider,
+                    durationProvider = durationProvider,
+                    onSeek = { if (controlsEnabled) playerConnection.seekTo(it) },
+                    enabled = controlsEnabled,
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Start,
+            ) {
+                if (showVolume) {
+                    StageGlassButton(
+                        icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                        label = if (volumeExpanded) "Hide volume" else "Show volume",
+                        iconSize = 20.dp,
+                        onClick = { volumeExpanded = !volumeExpanded },
+                    )
+                    AnimatedVisibility(
+                        visible = volumeExpanded,
+                        enter = fadeIn(tween(180)) + expandHorizontally(tween(220)),
+                        exit = fadeOut(tween(140)) + shrinkHorizontally(tween(180)),
+                    ) {
+                        Box(Modifier.width(164.dp).padding(start = 8.dp)) {
+                            LiquidVolumeSlider()
+                        }
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                StageGlassButton(
+                    icon = LiquidIcons.Output,
+                    label = "Audio output",
+                    iconSize = 21.dp,
+                    onClick = { showOutputSheet = true },
+                )
+            }
+        }
+
+        if (queueOpen) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.94f))
+            ) {
+                LiquidQueuePane(
+                    contentPadding = PaddingValues(top = 72.dp, bottom = 28.dp),
+                    nestedScrollConnection = remember { object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {} },
+                    backdrop = null,
+                    modifier = Modifier.fillMaxSize(),
+                    enabled = controlsEnabled,
+                    compact = true,
+                )
+                Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 8.dp, end = 16.dp)) {
+                    StageGlassButton(
+                        icon = Icons.Rounded.KeyboardArrowDown,
+                        label = "Close queue",
+                        iconSize = 23.dp,
+                        onClick = { queueOpen = false },
+                    )
+                }
+            }
+        }
+    }
+
+    if (showOutputSheet) {
+        AudioDeviceBottomSheet(onDismiss = { showOutputSheet = false })
     }
 }
