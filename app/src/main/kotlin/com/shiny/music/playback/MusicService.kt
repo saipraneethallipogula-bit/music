@@ -618,8 +618,9 @@ class MusicService :
         cachedDiscordConnected = !read(DiscordTokenKey, "").isNullOrBlank()
         cachedDiscordShowWhenPaused = read(DiscordShowWhenPausedKey, false)
         cachedInitialPlayerVolume = read(PlayerVolumeKey, 1f)
-        val rawQuality = runCatching { prefs[AudioQualityKey] }.getOrNull().toEnum(com.shiny.music.constants.AudioQuality.OPUS)
-        audioQuality = if (cachedDataSaver) com.shiny.music.constants.AudioQuality.OPUS else rawQuality
+        audioQuality = com.shiny.music.constants.AudioQuality.fromPreference(
+            runCatching { prefs[AudioQualityKey] }.getOrNull()
+        )
         ipVersion = runCatching { prefs[IpVersionKey] }.getOrNull().toEnum(IpVersion.AUTO)
     }
 
@@ -845,13 +846,10 @@ class MusicService :
         var isFirstQualityEmit = true
         scope.launch {
             dataStore.data
-                .map { 
-                    val qualityStr = it.getOrNull(AudioQualityKey)
-                    val quality = qualityStr?.let { value ->
-                        com.shiny.music.constants.AudioQuality.entries.find { enumVal -> enumVal.name == value }
-                    } ?: com.shiny.music.constants.AudioQuality.OPUS
-                    val dataSaver = it[com.shiny.music.constants.DataSaverEnabledKey] ?: false
-                    if (dataSaver) com.shiny.music.constants.AudioQuality.OPUS else quality
+                .map { prefs ->
+                    com.shiny.music.constants.AudioQuality.fromPreference(
+                        prefs.getOrNull(AudioQualityKey)
+                    )
                 }
                 .distinctUntilChanged()
                 .collect { newQuality ->
