@@ -956,17 +956,36 @@ object YTPlayerUtils {
         connectivityManager: ConnectivityManager,
         preferSmallStream: Boolean = false,
     ): PlayerResponse.StreamingData.Format? {
-        Timber.tag(logTag).d("Finding format with audioQuality: $audioQuality, network metered: ${connectivityManager.isActiveNetworkMetered}, small: $preferSmallStream")
+        val metered = connectivityManager.isActiveNetworkMetered
+        val effectiveQuality = when (audioQuality) {
+            AudioQuality.AUTO -> if (metered) AudioQuality.LOW else AudioQuality.HIGH
+            else -> audioQuality
+        }
+        Timber.tag(logTag).d(
+            "Finding format with quality: $audioQuality (effective: $effectiveQuality), network metered: $metered, small: $preferSmallStream"
+        )
 
         val audio = playerResponse.streamingData?.adaptiveFormats
             ?.filter { it.isAudio && it.isOriginal }
-        // On a weak connection the smallest stream (itag 249, ~50 kbps Opus) starts in a
-        // fraction of the time the 160 kbps one needs to fill the first buffer.
+
+        // Keep a diagnostic inventory of the extractor's real audio formats. This is useful
+        // when YouTube changes the available itags/bitrates and prevents guessed tier labels.
+        Timber.tag(logTag).d(
+            "Available audio formats: %s",
+            audio.orEmpty().joinToString { "itag=${it.itag}, bitrate=${it.bitrate}, mime=${it.mimeType}" }
+        )
+
+        // On a weak connection the smallest stream starts in a fraction of the time the
+        // highest-quality stream needs to fill the first buffer; preserve this fast path.
         val format = if (preferSmallStream) {
             audio?.minByOrNull { it.bitrate - (if (it.mimeType.startsWith("audio/webm")) 1024 else 0) }
         } else {
-            audio?.maxByOrNull {
-                it.bitrate * 1 + (if (it.mimeType.startsWith("audio/webm")) 10240 else 0)
+            val underCeiling = audio?.filter { it.bitrate <= effectiveQuality.bitrateCeiling }
+            // WebM/Opus keeps the existing preference when formats are otherwise close.
+            underCeiling?.maxByOrNull {
+                it.bitrate + (if (it.mimeType.startsWith("audio/webm")) 10240 else 0)
+            } ?: audio?.minByOrNull {
+                it.bitrate - (if (it.mimeType.startsWith("audio/webm")) 1024 else 0)
             }
         }
 
