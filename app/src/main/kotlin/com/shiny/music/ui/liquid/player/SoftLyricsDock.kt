@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shiny.music.LocalPlayerConnection
@@ -57,6 +58,7 @@ import com.shiny.music.lyrics.LyricsUtils
 import com.shiny.music.models.MediaMetadata
 import com.shiny.music.ui.liquid.LiquidIcons
 import com.shiny.music.ui.liquid.LiquidTypography
+import com.shiny.music.utils.rememberEnumPreference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -146,6 +148,12 @@ private fun LyricsPreview(
     val playerConnection = LocalPlayerConnection.current ?: return
     val lyricsEntity by playerConnection.currentLyrics.collectAsState()
     val currentSong by playerConnection.currentSong.collectAsState()
+    val isPlaying by playerConnection.isPlaying.collectAsState()
+    val highlightMode by rememberLyricsHighlightMode()
+    val lyricsStyle by rememberEnumPreference(
+        com.shiny.music.ui.liquid.customize.CustomizePrefs.LyricsStyle,
+        com.shiny.music.ui.liquid.customize.LyricsStyle.Shiny,
+    )
     RequestLyricsIfMissing(metadata, lyricsEntity)
     val raw = remember(lyricsEntity) { lyricsEntity?.lyrics?.trim() }
     val songOffsetMs = (currentSong?.song?.lyricsOffset ?: 0).toLong()
@@ -199,6 +207,25 @@ private fun LyricsPreview(
                         }
                         val ready = timeline
                         if (ready != null && ready.size > 0) {
+                            val wordPref = highlightMode.usesWordTiming(ready) && lyricsStyle.words
+                            val playerProvider = remember(playerConnection) {
+                                {
+                                    try {
+                                        playerConnection.player
+                                    } catch (_: IllegalStateException) {
+                                        null
+                                    }
+                                }
+                            }
+                            val motion = rememberLyricsMotion(
+                                timeline = ready,
+                                words = wordPref,
+                                playerProvider = playerProvider,
+                                positionProvider = positionProvider,
+                                playing = isPlaying,
+                                songOffsetMs = songOffsetMs,
+                            )
+                            val measurer = rememberTextMeasurer(cacheSize = 8)
                             // derived from the shared clock: recomposes only when the leading line changes
                             val anchorState = remember(ready, songOffsetMs) {
                                 derivedStateOf { previewAnchor(ready, positionProvider() + songOffsetMs) }
@@ -220,6 +247,11 @@ private fun LyricsPreview(
                                     first = ready.lines[index].text,
                                     second = ready.lines.getOrNull(index + 1)?.text,
                                     firstSung = anchor.sung && anchor.index == index,
+                                    lineTiming = ready.lines[index],
+                                    lineIndex = index,
+                                    motion = motion,
+                                    wordFill = wordPref,
+                                    measurer = measurer,
                                 )
                             }
                         }
@@ -240,7 +272,16 @@ private fun previewAnchor(timeline: LyricTimeline, t: Long): PreviewAnchor {
 }
 
 @Composable
-private fun PreviewLines(first: String, second: String?, firstSung: Boolean) {
+private fun PreviewLines(
+    first: String,
+    second: String?,
+    firstSung: Boolean,
+    lineTiming: LyricLineTiming? = null,
+    lineIndex: Int = -1,
+    motion: LyricsMotion? = null,
+    wordFill: Boolean = false,
+    measurer: androidx.compose.ui.text.TextMeasurer? = null,
+) {
     val lit by animateFloatAsState(if (firstSung) 1f else 0f, tween(360), label = "previewLit")
     Column(
         Modifier.fillMaxWidth(),
@@ -250,11 +291,15 @@ private fun PreviewLines(first: String, second: String?, firstSung: Boolean) {
         Text(
             text = first,
             style = CurrentStyle,
-            color = Color.White,
+            color = if (wordFill) Color.Transparent else Color.White,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
-            modifier = Modifier.graphicsLayer {
+            modifier = Modifier.then(
+                if (wordFill && lineTiming != null && motion != null && measurer != null) {
+                    Modifier.lyricInk(lineTiming, lineIndex, motion, measurer, CurrentStyle, glow = false)
+                } else Modifier,
+            ).graphicsLayer {
                 alpha = 0.40f + 0.56f * lit
                 val s = 0.97f + 0.03f * lit
                 scaleX = s

@@ -77,20 +77,25 @@ fun NowPlayingSettingsScreen(navController: NavController) {
  */
 @Composable
 fun LyricsSettingsScreen(navController: NavController) {
-    var wordByWord by rememberPreference(LiquidPrefs.WordByWord, true)
+    var highlightMode by com.shiny.music.ui.liquid.player.rememberLyricsHighlightMode()
 
     SettingsPage(title = "Lyrics", navController = navController) {
         item(key = "motion") {
             SettingsSection(
                 title = "Timing",
-                footer = "Songs whose provider supplies per-word timings fill as they are sung. " +
-                    "The rest estimate word timing from the line, so they fill too.",
+                footer = "Auto uses word timing when the lyrics provide it. Word by word estimates timing when needed; Line by line highlights the whole sung line.",
             ) {
-                SettingsToggleRow(
-                    title = "Fill word by word",
-                    subtitle = "Light each word as it is sung rather than the whole line",
-                    checked = wordByWord,
-                    onCheckedChange = { wordByWord = it },
+                SettingsChoiceRow(
+                    title = "Highlight timing",
+                    subtitle = "Choose how the current lyric is highlighted",
+                    options = listOf(
+                        com.shiny.music.ui.liquid.player.LyricsHighlightMode.Auto,
+                        com.shiny.music.ui.liquid.player.LyricsHighlightMode.WordByWord,
+                        com.shiny.music.ui.liquid.player.LyricsHighlightMode.LineByLine,
+                    ),
+                    selected = highlightMode,
+                    label = { it.label },
+                    onSelect = { highlightMode = it },
                     divider = false,
                 )
             }

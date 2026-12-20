@@ -243,12 +243,12 @@ fun LiquidLyricsPreview(
                             }
                         }
                     } else {
-                        val wordSetting by rememberPreference(com.shiny.music.ui.liquid.LiquidPrefs.WordByWord, true)
+                        val highlightMode by rememberLyricsHighlightMode()
                         val lyricsStyle by com.shiny.music.utils.rememberEnumPreference(
                             com.shiny.music.ui.liquid.customize.CustomizePrefs.LyricsStyle,
                             com.shiny.music.ui.liquid.customize.LyricsStyle.Shiny,
                         )
-                        val wordPref = wordSetting && lyricsStyle.words
+                        val wordPref = highlightMode.usesWordTiming(lines) && lyricsStyle.words
                         val source = remember(playerConnection) {
                             {
                                 try {
@@ -397,12 +397,12 @@ private fun LyricsList(
     // and it stays where it is put — no timer pulls it back mid-read, and a paused song never
     // did — until the Sync button, a tapped line or a seek hands it back. A new song follows.
     val following = remember(lines) { mutableStateOf(true) }
-    val wordSetting by rememberPreference(com.shiny.music.ui.liquid.LiquidPrefs.WordByWord, true)
+    val highlightMode by rememberLyricsHighlightMode()
     val lyricsStyle by com.shiny.music.utils.rememberEnumPreference(
         com.shiny.music.ui.liquid.customize.CustomizePrefs.LyricsStyle,
         com.shiny.music.ui.liquid.customize.LyricsStyle.Shiny,
     )
-    val wordPref = wordSetting && lyricsStyle.words
+    val wordPref = highlightMode.usesWordTiming(lines) && lyricsStyle.words
     val resolvedTimeline = timeline ?: remember(lines) { buildTimeline(lines) }
     // Resolved on every frame rather than once: crossfade swaps the service's player for a
     // new instance, and a clock holding the old one would read a player that has stopped.

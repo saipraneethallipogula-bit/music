@@ -106,6 +106,9 @@ object PreferencesSnapshot {
         return coerce(stored, defaultValue)
     }
 
+    /** Whether a preference was explicitly saved, distinct from its default value. */
+    fun contains(key: Preferences.Key<*>): Boolean = preferences?.contains(key) == true
+
     /**
      * Reads a string-backed key without a default, for enum preferences that decode the
      * raw name themselves.

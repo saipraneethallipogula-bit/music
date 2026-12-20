@@ -59,6 +59,7 @@ internal class LyricLineTiming(
     /** Where each piece is in [text]: `from` inclusive, `to` exclusive; empty if unmatched. */
     val pieceFrom: IntArray,
     val pieceTo: IntArray,
+    val hasRealWordTimings: Boolean,
 ) {
     val pieceCount: Int get() = pieceStart.size
 
@@ -118,6 +119,7 @@ internal class LyricLineTiming(
 @Immutable
 internal class LyricTimeline(val lines: List<LyricLineTiming>) {
     val size: Int get() = lines.size
+    val hasRealWordTimings: Boolean get() = lines.any { it.hasRealWordTimings }
     private val starts = LongArray(lines.size) { lines[it].start }
     private val transition = LongArray(lines.size) { j ->
         val next = if (j + 1 < lines.size) lines[j + 1].start - lines[j].start else LineTransitionMs
@@ -339,6 +341,7 @@ internal fun buildTimeline(lines: List<LyricsEntry>): LyricTimeline = LyricTimel
             pieceEnd = ends.toLongArray(),
             pieceFrom = from,
             pieceTo = to,
+            hasRealWordTimings = !line.words.isNullOrEmpty(),
         )
     },
 )
