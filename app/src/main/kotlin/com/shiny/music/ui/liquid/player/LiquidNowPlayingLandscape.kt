@@ -76,6 +76,8 @@ internal fun NowPlayingLandscape(
     glowStrength: Float,
     liked: Boolean,
     isPlaying: Boolean,
+    canSkipPrevious: Boolean,
+    canSkipNext: Boolean,
     controlsEnabled: Boolean,
     mode: NowPlayingMode,
     onMode: (NowPlayingMode) -> Unit,
@@ -85,6 +87,9 @@ internal fun NowPlayingLandscape(
     onLike: () -> Unit,
     onMore: () -> Unit,
     onOutput: () -> Unit,
+    onPrevious: () -> Unit,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
     lyricsPane: @Composable (PaddingValues) -> Unit,
     queuePane: @Composable (PaddingValues) -> Unit,
 ) {
@@ -200,6 +205,17 @@ internal fun NowPlayingLandscape(
                         enabled = controlsEnabled,
                     )
                 }
+                LiquidTransport(
+                    isPlaying = isPlaying,
+                    canSkipPrevious = canSkipPrevious,
+                    canSkipNext = canSkipNext,
+                    onPrevious = onPrevious,
+                    onPlayPause = onPlayPause,
+                    onNext = onNext,
+                    enabled = controlsEnabled,
+                    playSize = if (queue) 56.dp else 72.dp,
+                    skipSize = if (queue) 44.dp else 56.dp,
+                )
                 if (mode == NowPlayingMode.Stage) {
                     LiquidVolumeSlider()
                     Spacer(Modifier.height(6.dp))
