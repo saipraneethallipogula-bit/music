@@ -14,6 +14,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -180,6 +181,121 @@ fun LiquidLyricsPane(
                         fadeTop = fadeTop,
                         fadeBottom = fadeBottom,
                     )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Compact artwork lyric preview. It uses the same parser, timing correction, word-fill
+ * renderer and playback clock as the full lyrics pane, but shows only the current line
+ * and its immediate neighbours. The surrounding surface owns the tap action.
+ */
+@Composable
+fun LiquidLyricsPreview(
+    metadata: MediaMetadata?,
+    positionProvider: () -> Long,
+    modifier: Modifier = Modifier,
+) {
+    val playerConnection = LocalPlayerConnection.current ?: return
+    val lyricsEntity by playerConnection.currentLyrics.collectAsState()
+    val currentSong by playerConnection.currentSong.collectAsState()
+    val isPlaying by playerConnection.isPlaying.collectAsState()
+    val raw = remember(lyricsEntity) { lyricsEntity?.lyrics?.trim() }
+    val songOffsetMs = (currentSong?.song?.lyricsOffset ?: 0).toLong()
+
+    RequestLyricsIfMissing(metadata, lyricsEntity)
+
+    Box(modifier.fillMaxWidth()) {
+        when {
+            raw == null -> ActivityIndicator(
+                color = NowPlayingInk.primary,
+                modifier = Modifier.align(Alignment.Center),
+            )
+            raw == LyricsEntity.LYRICS_NOT_FOUND || raw.isBlank() -> Text(
+                text = stringResource(R.string.liquid_no_lyrics),
+                style = LiquidTypography.title3,
+                color = NowPlayingInk.primary.copy(alpha = 0.72f),
+                modifier = Modifier.align(Alignment.Center),
+            )
+            else -> {
+                val synced = remember(raw) { raw.startsWith("[") && SyncedTagRegex.containsMatchIn(raw) }
+                val immediate = remember(raw, synced) {
+                    if (raw.length <= 512) parseLyricsForPane(raw, synced) else null
+                }
+                val parsed by produceState(initialValue = immediate, raw, synced) {
+                    value = immediate ?: withContext(Dispatchers.Default) { parseLyricsForPane(raw, synced) }
+                }
+                parsed?.let { (lines, timeline) ->
+                    if (lines.isEmpty()) return@let
+                    if (timeline == null) {
+                        Column(Modifier.fillMaxWidth()) {
+                            lines.take(3).forEach { line ->
+                                Text(
+                                    text = line.text,
+                                    style = LiquidTypography.lyrics,
+                                    color = Color.White.copy(alpha = 0.72f),
+                                    maxLines = 2,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(vertical = 5.dp),
+                                )
+                            }
+                        }
+                    } else {
+                        val wordSetting by rememberPreference(com.shiny.music.ui.liquid.LiquidPrefs.WordByWord, true)
+                        val lyricsStyle by com.shiny.music.utils.rememberEnumPreference(
+                            com.shiny.music.ui.liquid.customize.CustomizePrefs.LyricsStyle,
+                            com.shiny.music.ui.liquid.customize.LyricsStyle.Shiny,
+                        )
+                        val wordPref = wordSetting && lyricsStyle.words
+                        val source = remember(playerConnection) {
+                            {
+                                try {
+                                    playerConnection.player
+                                } catch (e: IllegalStateException) {
+                                    null
+                                }
+                            }
+                        }
+                        val motion = rememberLyricsMotion(
+                            timeline = timeline,
+                            words = wordPref,
+                            playerProvider = source,
+                            positionProvider = positionProvider,
+                            playing = isPlaying,
+                            songOffsetMs = songOffsetMs,
+                        )
+                        val glow = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                            lyricsStyle.glow &&
+                            com.shiny.music.ui.liquid.customize.CustomizeLook.elementBlur
+                        val measurer = rememberTextMeasurer(cacheSize = 12)
+                        val center = motion.line.coerceIn(0, lines.lastIndex)
+                        Column(Modifier.fillMaxWidth()) {
+                            (center - 1..center + 1).forEach { index ->
+                                val line = timeline.lines.getOrNull(index) ?: return@forEach
+                                Spacer(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .lyricInk(
+                                            line = line,
+                                            index = index,
+                                            motion = motion,
+                                            measurer = measurer,
+                                            style = LiquidTypography.lyrics,
+                                            glow = glow,
+                                            rise = lyricsStyle.rise,
+                                        )
+                                        .graphicsLayer {
+                                            alpha = lineDim(kotlin.math.abs(index - motion.cursor.coerceAtLeast(0f))) *
+                                                if (index == center) 1f else 0.9f
+                                        }
+                                        .clearAndSetSemantics { contentDescription = line.text }
+                                        .padding(vertical = 4.dp),
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
