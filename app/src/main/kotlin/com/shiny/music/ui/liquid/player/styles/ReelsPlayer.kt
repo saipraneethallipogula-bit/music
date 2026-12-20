@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,6 +60,8 @@ import com.shiny.music.ui.liquid.Artwork
 import com.shiny.music.ui.liquid.LiquidIcons
 import com.shiny.music.ui.liquid.LiquidPrefs
 import com.shiny.music.ui.liquid.player.LiquidScrubber
+import com.shiny.music.ui.liquid.player.LiquidLyricsPane
+import com.shiny.music.ui.liquid.player.LiquidLyricsPreview
 import com.shiny.music.ui.liquid.player.LiquidVolumeSlider
 import com.shiny.music.ui.liquid.player.NowPlayingInk
 import com.shiny.music.ui.liquid.player.PlayerType
@@ -157,7 +160,9 @@ internal fun ReelsPlayer(
 
     var showOutputSheet by remember { mutableStateOf(false) }
     var queueOpen by remember { mutableStateOf(false) }
+    var lyricsOpen by remember { mutableStateOf(false) }
     BackHandler(enabled = sheet.isExpanded && queueOpen) { queueOpen = false }
+    BackHandler(enabled = sheet.isExpanded && lyricsOpen) { lyricsOpen = false }
 
     Box(Modifier.fillMaxSize()) {
         NowPlayingBackground(
@@ -275,6 +280,24 @@ internal fun ReelsPlayer(
                 )
         )
 
+        // Three-line lyrics preview, placed in the upper half of the artwork.
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(top = 76.dp, start = 24.dp, end = 24.dp)
+                .height(190.dp)
+                .clickable { lyricsOpen = true },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            LiquidLyricsPreview(
+                metadata = metadata,
+                positionProvider = positionProvider,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -390,6 +413,41 @@ internal fun ReelsPlayer(
                     iconSize = 21.dp,
                     onClick = { showOutputSheet = true },
                 )
+            }
+        }
+
+        if (lyricsOpen) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.68f))
+            ) {
+                LiquidLyricsPane(
+                    metadata = metadata,
+                    positionProvider = positionProvider,
+                    onSeek = { if (controlsEnabled) playerConnection.seekTo(it) },
+                    contentPadding = PaddingValues(top = 18.dp, bottom = 42.dp),
+                    nestedScrollConnection = remember {
+                        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {}
+                    },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = 72.dp, bottom = 20.dp),
+                    horizontalPadding = 24.dp,
+                )
+                Box(
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .statusBarsPadding()
+                        .padding(start = 16.dp, top = 8.dp)
+                ) {
+                    StageGlassButton(
+                        icon = Icons.Rounded.KeyboardArrowDown,
+                        label = "Close lyrics",
+                        iconSize = 23.dp,
+                        onClick = { lyricsOpen = false },
+                    )
+                }
             }
         }
 
