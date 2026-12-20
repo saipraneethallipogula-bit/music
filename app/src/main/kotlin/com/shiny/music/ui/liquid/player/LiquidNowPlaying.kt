@@ -185,6 +185,7 @@ import kotlinx.coroutines.flow.first
 import androidx.datastore.preferences.core.edit
 import com.shiny.music.utils.dataStore
 import com.shiny.music.ui.liquid.customize.choosePlayerStyle
+import com.shiny.music.ui.liquid.player.styles.ReelsPlayer
 import com.shiny.music.ui.liquid.player.studio.studioSheetLayer
 import kotlin.math.roundToInt
 
@@ -336,7 +337,10 @@ fun LiquidPlayerSheet(
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 Box(Modifier.fillMaxSize().studioSheetLayer(studio)) {
                     androidx.compose.runtime.CompositionLocalProvider(com.shiny.music.ui.liquid.player.styles.LocalEditPlayer provides editPlayer) {
-                        if (style.alternate) {
+                        if (style == com.shiny.music.ui.liquid.customize.PlayerStyle.Reels) {
+                            androidx.compose.runtime.SideEffect { stageVisible = false }
+                            ReelsPlayer()
+                        } else if (style.alternate) {
                             androidx.compose.runtime.SideEffect { stageVisible = false }
                             com.shiny.music.ui.liquid.player.styles.AlternatePlayer(style = style, sheet = state, navController = navController, swipeAnywhere = anywhere)
                         } else {
