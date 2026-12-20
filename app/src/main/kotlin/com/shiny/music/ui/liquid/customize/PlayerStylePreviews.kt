@@ -31,6 +31,7 @@ import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RectangleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -228,10 +229,11 @@ internal fun FaithfulPlayerPreview(
                         PlayerStyle.Dial -> DialPlayer(song)
                         PlayerStyle.Bedside -> BedsidePlayer(song, expanded = false)
                         PlayerStyle.BedsideTiles -> BedsideTilesPlayer(song, expanded = false)
-                        PlayerStyle.Reels, PlayerStyle.Shiny -> Unit
+                        PlayerStyle.Reels -> ReelsPlayerPreview(song)
+                        PlayerStyle.Shiny -> Unit
                     }
                 }
-                if (!posterLike) {
+                if (!posterLike && style != PlayerStyle.Reels) {
                     NowPlayingUtilityRow(
                         lyricsActive = false,
                         queueActive = false,
@@ -243,6 +245,98 @@ internal fun FaithfulPlayerPreview(
                             .padding(start = 44.dp, end = 44.dp, bottom = 18.dp),
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReelsPlayerPreview(song: StyleSong) {
+    val backdrop = rememberNowPlayingBackdrop(song.artwork)
+    Box(Modifier.fillMaxSize()) {
+        NowPlayingBackground(
+            backdrop = backdrop,
+            playing = false,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Artwork(
+            model = song.artwork,
+            shape = RectangleShape,
+            hairline = false,
+            scaleCorners = false,
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.52f),
+                        0.48f to Color.Transparent,
+                        1f to Color.Black.copy(alpha = 0.76f),
+                    )
+                )
+        )
+        Row(
+            Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("⌄", style = LiquidTypography.title2, color = Color.White)
+            Icon(Icons.Rounded.MoreHoriz, contentDescription = "More options", tint = Color.White)
+        }
+        Column(
+            Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .padding(start = 18.dp, end = 18.dp, top = 54.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text("A line from the song", style = LiquidTypography.lyrics, color = Color.White.copy(alpha = 0.58f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("The words move with the music", style = LiquidTypography.lyrics, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("The next line follows below", style = LiquidTypography.lyrics, color = Color.White.copy(alpha = 0.58f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(song.title, style = LiquidTypography.title3, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(song.artist, style = LiquidTypography.subheadline, color = Color.White.copy(alpha = 0.76f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Icon(Icons.Rounded.FavoriteBorder, contentDescription = "Like", tint = Color.White)
+                Spacer(Modifier.size(12.dp))
+                Icon(Icons.Rounded.MoreHoriz, contentDescription = "Queue", tint = Color.White)
+            }
+            Spacer(Modifier.height(12.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .background(Color.White.copy(alpha = 0.30f), CircleShape),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(song.clock.fraction)
+                        .height(3.dp)
+                        .background(Color.White, CircleShape),
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("VOLUME", style = LiquidTypography.caption, color = Color.White.copy(alpha = 0.72f))
+                Text("OUTPUT", style = LiquidTypography.caption, color = Color.White.copy(alpha = 0.72f))
             }
         }
     }
