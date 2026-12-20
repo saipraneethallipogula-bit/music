@@ -19,7 +19,7 @@ enum class LyricsHighlightMode(val label: String) {
         LineByLine -> false
     }
 
-    fun usesWordTiming(timeline: LyricTimeline): Boolean = when (this) {
+    internal fun usesWordTiming(timeline: LyricTimeline): Boolean = when (this) {
         Auto -> timeline.hasRealWordTimings
         WordByWord -> true
         LineByLine -> false
