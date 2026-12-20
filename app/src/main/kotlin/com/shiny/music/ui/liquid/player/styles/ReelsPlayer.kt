@@ -640,7 +640,7 @@ internal fun ReelsPlayer(
                 LiquidQueuePane(
                     contentPadding = PaddingValues(top = 72.dp, bottom = 28.dp),
                     nestedScrollConnection = remember { object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {} },
-                    backdrop = backdrop,
+                    backdrop = playerBackdrop,
                     modifier = Modifier.fillMaxSize(),
                     enabled = controlsEnabled,
                     compact = true,
