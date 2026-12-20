@@ -228,7 +228,7 @@ internal fun FaithfulPlayerPreview(
                         PlayerStyle.Dial -> DialPlayer(song)
                         PlayerStyle.Bedside -> BedsidePlayer(song, expanded = false)
                         PlayerStyle.BedsideTiles -> BedsideTilesPlayer(song, expanded = false)
-                        PlayerStyle.Shiny -> Unit
+                        PlayerStyle.Reels, PlayerStyle.Shiny -> Unit
                     }
                 }
                 if (!posterLike) {
