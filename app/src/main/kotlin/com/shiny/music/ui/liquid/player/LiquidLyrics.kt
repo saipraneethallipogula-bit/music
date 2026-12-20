@@ -287,8 +287,7 @@ fun LiquidLyricsPreview(
                                             rise = lyricsStyle.rise,
                                         )
                                         .graphicsLayer {
-                                            alpha = lineDim(kotlin.math.abs(index - motion.cursor.coerceAtLeast(0f))) *
-                                                if (index == center) 1f else 0.9f
+                                            alpha = lineDim(kotlin.math.abs(index - center).toFloat())
                                         }
                                         .clearAndSetSemantics { contentDescription = line.text }
                                         .padding(vertical = 4.dp),
