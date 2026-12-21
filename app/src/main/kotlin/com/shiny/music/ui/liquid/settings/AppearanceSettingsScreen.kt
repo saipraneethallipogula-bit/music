@@ -209,6 +209,23 @@ fun AppearanceSettingsScreen(navController: NavController) {
 
         item(key = "theme") {
             SettingsSection(title = "Theme") {
+                var darkMode by com.shiny.music.utils.rememberEnumPreference(
+                    com.shiny.music.constants.DarkModeKey,
+                    com.shiny.music.ui.screens.settings.DarkMode.ON,
+                )
+                SettingsChoiceRow(
+                    title = "Light or dark",
+                    options = com.shiny.music.ui.screens.settings.DarkMode.entries.toList(),
+                    selected = darkMode,
+                    label = {
+                        when (it) {
+                            com.shiny.music.ui.screens.settings.DarkMode.ON -> "Dark"
+                            com.shiny.music.ui.screens.settings.DarkMode.OFF -> "Light"
+                            com.shiny.music.ui.screens.settings.DarkMode.AUTO -> "Automatic"
+                        }
+                    },
+                    onSelect = { darkMode = it },
+                )
                 SettingsToggleRow(
                     title = "AMOLED black",
                     checked = amoled,

@@ -330,6 +330,21 @@ internal fun buildTimeline(lines: List<LyricsEntry>): LyricTimeline = LyricTimel
                 t += d
             }
         }
+        // The next line becomes the sung one LineLeadMs before its stamp, and this line's ink steps
+        // back then. A last word that ends later never finished lighting, so the line's timing is
+        // squeezed to finish just before that hand-over.
+        if (lines.getOrNull(i + 1) != null && starts.isNotEmpty()) {
+            val first = starts.first()
+            val limit = nextTime - LyricClockPolicy.LineLeadMs - 40L
+            val lastEnd = ends.maxOrNull() ?: first
+            if (lastEnd > limit && limit > first + 300L) {
+                val k = (limit - first).toDouble() / (lastEnd - first)
+                for (j in starts.indices) {
+                    starts[j] = first + ((starts[j] - first) * k).toLong()
+                    ends[j] = first + ((ends[j] - first) * k).toLong()
+                }
+            }
+        }
         val (from, to) = pieceRanges(text, texts)
         LyricLineTiming(
             text = text,

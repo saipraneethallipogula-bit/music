@@ -14,6 +14,7 @@ fun NowPlayingSettingsScreen(navController: NavController) {
     var appleCovers by rememberPreference(LiquidPrefs.AppleCovers, true)
     var showVolume by rememberPreference(LiquidPrefs.ShowVolume, true)
     var reelsPlayer by rememberPreference(LiquidPrefs.ReelsPlayer, true)
+    var floatingLyrics by rememberPreference(LiquidPrefs.ReelsLyricsFloating, false)
     var keepScreenOn by rememberPreference(KeepScreenOn, false)
 
     SettingsPage(title = "Now Playing", navController = navController) {
@@ -45,6 +46,13 @@ fun NowPlayingSettingsScreen(navController: NavController) {
                     subtitle = "Full-screen cover: swipe up or down to change song, tap to play or pause",
                     checked = reelsPlayer,
                     onCheckedChange = { reelsPlayer = it },
+                )
+                SettingsToggleRow(
+                    title = "Floating lyrics",
+                    subtitle = "Reels player: lyrics move and grow with the words, as in Poster 2. Tapping still opens the full lyrics",
+                    checked = floatingLyrics,
+                    enabled = reelsPlayer,
+                    onCheckedChange = { floatingLyrics = it },
                 )
                 SettingsToggleRow(
                     title = "Volume slider",

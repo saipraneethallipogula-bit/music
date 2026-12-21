@@ -2,6 +2,10 @@ package com.shiny.music.ui.liquid.player
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import com.shiny.music.ui.liquid.player.styles.ring.ExpressiveLyrics
+import com.shiny.music.ui.liquid.player.styles.ring.LocalRingShowing
+import com.shiny.music.ui.liquid.player.styles.ring.rememberLivePosition
+import com.shiny.music.ui.liquid.player.styles.ring.withLyricsOffset
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.size
@@ -138,6 +142,7 @@ internal fun ReelsPlayer(sheet: BottomSheetState, navController: NavController, 
     val showVolume by rememberPreference(LiquidPrefs.ShowVolume, true)
     val highlightPref by rememberPreference(LiquidPrefs.LyricHighlight, "")
     val legacyWord by rememberPreference(LiquidPrefs.WordByWord, true)
+    val floatingPref by rememberPreference(LiquidPrefs.ReelsLyricsFloating, false)
 
     // Same fetch the old lyrics pane started when it appeared; it retries a saved "not found" once.
     RequestLyricsIfMissing(metadata, lyricsEntity)
@@ -415,6 +420,8 @@ internal fun ReelsPlayer(sheet: BottomSheetState, navController: NavController, 
                         positionProvider = { clock.positionMs + (currentSong?.song?.lyricsOffset ?: 0).toLong() },
                         highlightPref = highlightPref,
                         legacyWord = legacyWord,
+                        floating = floatingPref,
+                        showing = { sheet.isExpanded },
                         onOpen = { lyricsOpen = true },
                         modifier = Modifier
                             .align(Alignment.TopStart)
@@ -583,6 +590,8 @@ private fun ReelsLyricsPreview(
     positionProvider: () -> Long,
     highlightPref: String,
     legacyWord: Boolean,
+    floating: Boolean,
+    showing: () -> Boolean,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -616,6 +625,22 @@ private fun ReelsLyricsPreview(
     )
 
     when {
+        // Poster 2's moving lyrics, only when asked for. A tap still opens the full lyrics page.
+        lines.isNotEmpty() && floating -> {
+            androidx.compose.runtime.CompositionLocalProvider(LocalRingShowing provides showing) {
+                val position = rememberLivePosition().withLyricsOffset()
+                Box(modifier.then(open)) {
+                    ExpressiveLyrics(
+                        lines = lines,
+                        position = position,
+                        color = NowPlayingInk.primary,
+                        baseSize = 30.sp,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+
         lines.isNotEmpty() -> {
             val hasRealWords = remember(lines) { lines.any { !it.words.isNullOrEmpty() } }
             val wordFill = when (highlightPref) {

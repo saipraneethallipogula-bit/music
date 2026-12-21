@@ -76,6 +76,30 @@ import java.util.Locale
 
 @Dao
 interface DatabaseDao {
+    /** Every song that has been played: how many times, for how long, first and last time. */
+    @Query(
+        """
+        SELECT s.id AS songId, s.title AS title, COUNT(e.id) AS plays, SUM(e.playTime) AS totalMs,
+               MIN(e.timestamp) AS firstPlayed, MAX(e.timestamp) AS lastPlayed
+        FROM event e JOIN song s ON e.songId = s.id
+        GROUP BY s.id
+        ORDER BY plays DESC, totalMs DESC
+        """,
+    )
+    fun listeningBySong(): List<SongListeningStat>
+
+    /** The same, one row per song per day, newest day first. */
+    @Query(
+        """
+        SELECT date(e.timestamp / 1000, 'unixepoch', 'localtime') AS day, s.id AS songId, s.title AS title,
+               COUNT(e.id) AS plays, SUM(e.playTime) AS totalMs
+        FROM event e JOIN song s ON e.songId = s.id
+        GROUP BY day, s.id
+        ORDER BY day DESC, plays DESC
+        """,
+    )
+    fun listeningByDay(): List<DayListeningStat>
+
     @Transaction
     @Query("SELECT * FROM song WHERE inLibrary IS NOT NULL ORDER BY rowId")
     fun songsByRowIdAsc(): Flow<List<Song>>
