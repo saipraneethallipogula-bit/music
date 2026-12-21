@@ -24,19 +24,40 @@ object LocalLrcReader {
         return runCatching {
             val audio = audioFile(context, mediaId) ?: return null
             val dir = audio.parentFile ?: return null
-            val base = audio.nameWithoutExtension
-            val names = linkedSetOf("$base.lrc", "$base.LRC", "$base.Lrc")
-            if (!title.isNullOrBlank() && !artist.isNullOrBlank()) names += "$artist - $title.lrc"
-            names.firstNotNullOfOrNull { name ->
-                val file = File(dir, name)
-                if (file.isFile && file.canRead() && file.length() in 1..MAX_BYTES) {
-                    decode(file.readBytes()).takeIf { it.isNotBlank() }
-                } else {
-                    null
-                }
-            }
+            val file = pickLrc(dir, audio.nameWithoutExtension, title, artist) ?: return null
+            decode(file.readBytes()).takeIf { it.isNotBlank() }
         }.getOrNull()
     }
+
+    /**
+     * Finds the `.lrc` beside the song. Names are compared without case. In order: `<name>.lrc`,
+     * `<name>_private.lrc`, `Artist - Title.lrc`, then any `<name>` followed by a separator
+     * (`_`, `-`, `.`, `(` or `[`), such as `<name>_private2.lrc`. A space is not a separator, so
+     * "Love.mp3" never takes "Love Story.lrc". Ties go to the newest file.
+     */
+    private fun pickLrc(dir: File, base: String, title: String?, artist: String?): File? {
+        val name = base.trim().lowercase()
+        if (name.isEmpty()) return null
+        val byTitle = if (!title.isNullOrBlank() && !artist.isNullOrBlank()) "$artist - $title".trim().lowercase() else null
+        val files = dir.listFiles { f -> f.isFile && f.name.endsWith(".lrc", ignoreCase = true) } ?: return null
+        return files
+            .filter { it.canRead() && it.length() in 1..MAX_BYTES }
+            .mapNotNull { f ->
+                val stem = f.name.dropLast(4).trim().lowercase()
+                val rank = when {
+                    stem == name -> 0
+                    stem == "${name}_private" -> 1
+                    byTitle != null && stem == byTitle -> 2
+                    stem.startsWith(name) && stem[name.length] in SEPARATORS -> 3
+                    else -> return@mapNotNull null
+                }
+                rank to f
+            }
+            .minWithOrNull(compareBy<Pair<Int, File>> { it.first }.thenByDescending { it.second.lastModified() })
+            ?.second
+    }
+
+    private val SEPARATORS = charArrayOf('_', '-', '.', '(', '[')
 
     @Suppress("DEPRECATION")
     private fun audioFile(context: Context, mediaId: String): File? =

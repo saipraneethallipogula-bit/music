@@ -926,9 +926,8 @@ class MusicService :
 
         combine(
             currentMediaMetadata.distinctUntilChangedBy { it?.id },
-            dataStore.data.map {
-                !(it[com.shiny.music.constants.DataSaverEnabledKey] ?: false)
-            }.distinctUntilChanged(),
+            // Lyrics are a few KB of text, so Data Saver no longer stops the fetch.
+            dataStore.data.map { true }.distinctUntilChanged(),
         ) { mediaMetadata, fetchAllowed ->
             mediaMetadata to fetchAllowed
         }.collectLatest(scope) { (mediaMetadata, showLyrics) ->
@@ -941,7 +940,9 @@ class MusicService :
                 stored.lyrics.isNotBlank() && stored.lyrics != LyricsEntity.LYRICS_NOT_FOUND &&
                 !LyricsPick.isStudioTimed(stored.provider) &&
                 lyricsRechecked.add(mediaMetadata.id)
-            val recheckLocal = isLocalSong && stored != null &&
+            // A saved "no lyrics" gets one more try per app session: a provider may have failed,
+            // or a local .lrc may have been added.
+            val recheckLocal = stored != null &&
                 stored.lyrics == LyricsEntity.LYRICS_NOT_FOUND &&
                 lyricsRechecked.add(mediaMetadata.id)
             if (stored == null || recheck || recheckLocal) {
@@ -959,7 +960,8 @@ class MusicService :
                 val better = LyricsPick.isStudioTimed(lyricsWithProvider.providerName) &&
                     LyricsPick.looksSynced(found) && LyricsPick.hasRealTimings(found) &&
                     LyricsPick.fitsRecording(found, metadataForLookup.duration)
-                if (stored == null || better) {
+                val recovered = recheckLocal && found.isNotBlank() && found != LyricsEntity.LYRICS_NOT_FOUND
+                if (stored == null || better || recovered) {
                     database.query {
                         upsert(
                             LyricsEntity(
