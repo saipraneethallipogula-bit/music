@@ -99,6 +99,7 @@ fun ProvideShinyAppearance(
         LaunchedEffect(playerLook) { Log.d(LogTag, "[Appearance] Player look = $playerLook") }
     }
 
+    com.shiny.music.ui.liquid.LegacySurfaceSync()
     CompositionLocalProvider(LocalShinyAppearance provides appearance, content = content)
 }
 

@@ -100,6 +100,10 @@ internal fun splitsIntoLetters(text: String, start: Int, end: Int): Boolean {
     return true
 }
 
+/** Platform `Shader.TileMode.DECAL` exists only on Android 12+; reading it on Android 10 throws NoSuchFieldError. */
+val SafeDecal: Shader.TileMode
+    get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Shader.TileMode.DECAL else Shader.TileMode.CLAMP
+
 object BlurEffectCache {
     private val cache = android.util.LruCache<Int, RenderEffect>(48)
 

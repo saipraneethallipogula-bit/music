@@ -86,6 +86,14 @@ internal fun PlayerMoreMenu(expanded: Boolean, onDismiss: () -> Unit, onOtherMen
                         MenuLine("Sleep timer", Icons.Rounded.Bedtime, detail = timerLabel(timer.triggerTime, timer.pauseWhenSongEnd),
                             forward = true) { sleepPage = true }
                     }
+                    // Same call as "Start radio" in the song menu. Local songs have no YouTube id to seed it.
+                    val radioSeed = connection.mediaMetadata.value
+                    if (radioSeed != null && !com.shiny.music.lyrics.LocalLrcReader.isLocalId(radioSeed.id)) {
+                        MenuLine("Start radio", Icons.Rounded.Radio) {
+                            onDismiss()
+                            connection.playQueue(com.shiny.music.playback.queues.YouTubeQueue.radio(radioSeed))
+                        }
+                    }
                     MenuLine("Song options", Icons.Rounded.MoreHoriz, forward = true) {
                         onDismiss()
                         onOtherMenu()

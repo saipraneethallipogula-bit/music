@@ -198,11 +198,11 @@ internal fun RequestLyricsIfMissing(metadata: MediaMetadata?, lyricsEntity: Lyri
     val database = LocalDatabase.current
     val scope = rememberCoroutineScope()
     LaunchedEffect(metadata?.id, lyricsEntity) {
-        // A local song saved as "no lyrics" (for example while offline, before .lrc files were read)
-        // gets one more look at the file beside it.
+        // A song saved as "no lyrics" gets another look: a local one each time (its .lrc may have
+        // been added), any other once per app session (a provider may have failed or been slow).
         val retryLocal = metadata != null && lyricsEntity != null &&
-            com.shiny.music.lyrics.LocalLrcReader.isLocalId(metadata.id) &&
-            lyricsEntity.lyrics == LyricsEntity.LYRICS_NOT_FOUND
+            lyricsEntity.lyrics == LyricsEntity.LYRICS_NOT_FOUND &&
+            (com.shiny.music.lyrics.LocalLrcReader.isLocalId(metadata.id) || notFoundRetried.add(metadata.id))
         if (metadata != null && (lyricsEntity == null || retryLocal)) {
             scope.launch(Dispatchers.IO) {
                 runCatching {
@@ -222,6 +222,8 @@ internal fun RequestLyricsIfMissing(metadata: MediaMetadata?, lyricsEntity: Lyri
         }
     }
 }
+
+private val notFoundRetried: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
 
 private val SyncedTagRegex = Regex("\\[\\d+:\\d+")
 

@@ -66,9 +66,11 @@ constructor(
     suspend fun getLyrics(mediaMetadata: MediaMetadata, localOnly: Boolean = false): LyricsWithProvider {
         currentLyricsJob?.cancel()
 
-        // A `.lrc` saved next to a song on the device always wins, and needs no network.
+        // A synced `.lrc` saved next to a song on the device wins, and needs no network. A plain
+        // one is kept as the fallback while the online providers look for a synced file.
+        var local: String? = null
         if (LocalLrcReader.isLocalId(mediaMetadata.id)) {
-            val local = withContext(Dispatchers.IO) {
+            local = withContext(Dispatchers.IO) {
                 LocalLrcReader.read(
                     context,
                     mediaMetadata.id,
@@ -76,10 +78,20 @@ constructor(
                     mediaMetadata.artists.joinToString { it.name },
                 )
             }
-            if (local != null) return LyricsWithProvider(local, LocalLrcReader.PROVIDER_NAME)
-            if (localOnly) return LyricsWithProvider(LYRICS_NOT_FOUND, "Unknown")
+            if (local != null && (localOnly || LyricsPick.looksSynced(local))) {
+                return LyricsWithProvider(local, LocalLrcReader.PROVIDER_NAME)
+            }
+            if (local == null && localOnly) return LyricsWithProvider(LYRICS_NOT_FOUND, "Unknown")
         }
 
+        val online = getOnlineLyrics(mediaMetadata)
+        if (local != null && (online.lyrics == LYRICS_NOT_FOUND || !LyricsPick.looksSynced(online.lyrics.orEmpty()))) {
+            return LyricsWithProvider(local, LocalLrcReader.PROVIDER_NAME)
+        }
+        return online
+    }
+
+    private suspend fun getOnlineLyrics(mediaMetadata: MediaMetadata): LyricsWithProvider {
         val cached = cache.get(mediaMetadata.id)?.firstOrNull()
         if (cached != null) {
             return LyricsWithProvider(cached.lyrics, cached.providerName)

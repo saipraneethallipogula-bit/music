@@ -911,7 +911,7 @@ private fun LyricLine(
         scaleY = zoom
 
         renderEffect = if (com.shiny.music.ui.liquid.customize.CustomizeLook.elementBlur) {
-            BlurEffectCache.get((1f - e) * blurIn + out * blurOut, Shader.TileMode.DECAL)
+            BlurEffectCache.get((1f - e) * blurIn + out * blurOut, SafeDecal)
         } else null
 
         compositingStrategy = if (renderEffect == null && !mayGlow && alpha > 0.95f) CompositingStrategy.ModulateAlpha else CompositingStrategy.Auto
@@ -1016,7 +1016,7 @@ private fun DrawScope.drawWord(cell: WordCell, scale: Float, head: Float, t: Lon
     }
 
     if (glowEnabled && glowing && glowLayer != null) {
-        val fx = BlurEffectCache.element(cell.sizePx * GlowSoftness * scale, Shader.TileMode.DECAL)
+        val fx = BlurEffectCache.element(cell.sizePx * GlowSoftness * scale, SafeDecal)
         if (glowLayer.renderEffect !== fx) glowLayer.renderEffect = fx
         glowLayer.record { drawLetters(cell, scale, litFrom, front, soft, color, dim, LetterPass.Glow) }
         drawLayer(glowLayer)
