@@ -21,6 +21,9 @@ object LiquidPrefs {
      */
     val ReelsPlayer = booleanPreferencesKey("liquidReelsPlayer")
 
+    /** The reels lyrics block drawn in Poster 2's moving style. Off by default. */
+    val ReelsLyricsFloating = booleanPreferencesKey("liquidReelsLyricsFloating")
+
     val QueueReorderHintSeen = booleanPreferencesKey("liquidQueueReorderHintSeen")
 
     /** Lines fill word by word when the provider has word timings. */
