@@ -692,7 +692,14 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        val useDarkTheme = true
+        // Light or dark: Settings → Appearance → Theme. Dark stays the default, as it always was.
+        val darkModePref by rememberEnumPreference(com.shiny.music.constants.DarkModeKey, com.shiny.music.ui.screens.settings.DarkMode.ON)
+        val systemDark = isSystemInDarkTheme()
+        val useDarkTheme = when (darkModePref) {
+            com.shiny.music.ui.screens.settings.DarkMode.ON -> true
+            com.shiny.music.ui.screens.settings.DarkMode.OFF -> false
+            com.shiny.music.ui.screens.settings.DarkMode.AUTO -> systemDark
+        }
 
         LaunchedEffect(useDarkTheme) {
             setSystemBarAppearance(useDarkTheme)
