@@ -147,6 +147,18 @@ fun Modifier.liquidGlass(
             GlassKind.Clear -> Color.White.copy(alpha = if (colors.isDark) 0.16f else 0.3f)
             else -> if (colors.isDark) colors.tertiaryBackground.copy(alpha = 0.94f) else Color(0xFFF9F9F9).copy(alpha = 0.95f)
         }
+        // Phones without real glass can pick a see-through look in Settings → Appearance → Surfaces.
+        // Solid, and every phone that has glass, keeps the exact fill and rim above.
+        val legacy = if (GlassSupported) LegacySurfaceStyle.Solid else LegacySurface.style
+        if (legacy != LegacySurfaceStyle.Solid) {
+            val base = if (colors.isDark) colors.tertiaryBackground else Color(0xFFF9F9F9)
+            val mixed = if (legacy == LegacySurfaceStyle.Accent) androidx.compose.ui.graphics.lerp(base, colors.accent, 0.22f) else base
+            val alpha = (LegacySurface.opacity * (if (kind == GlassKind.Clear) 0.6f else 1f)).coerceIn(0.2f, 1f)
+            val rimColor = if (LegacySurface.rim) Color.White.copy(alpha = if (colors.isDark) 0.28f else 0.7f) else colors.glassRim
+            return this
+                .background(mixed.copy(alpha = alpha), shape)
+                .border(if (LegacySurface.rim) 1.dp else 0.5.dp, rimColor, shape)
+        }
         return this
             .background(fallback, shape)
             .border(0.5.dp, colors.glassRim, shape)

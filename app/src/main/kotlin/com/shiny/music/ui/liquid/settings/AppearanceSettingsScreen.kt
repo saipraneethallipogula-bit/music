@@ -305,7 +305,40 @@ fun AppearanceSettingsScreen(navController: NavController) {
                         divider = false,
                     )
                 } else {
-                    SettingsValueRow(title = "Material", value = "Solid", divider = false)
+                    // Real glass needs Android 12, so this phone gets flat panels. These choices only
+                    // change how those panels are filled; Solid is the look the app always had.
+                    var legacyStyle by rememberPreference(com.shiny.music.ui.liquid.LegacySurfaceStyleKey, com.shiny.music.ui.liquid.LegacySurfaceStyle.Solid.name)
+                    var legacyOpacity by rememberPreference(com.shiny.music.ui.liquid.LegacyOpacityKey, com.shiny.music.ui.liquid.LegacyOpacity.Medium.name)
+                    var legacyRim by rememberPreference(com.shiny.music.ui.liquid.LegacyRimKey, true)
+                    val styleNow = com.shiny.music.ui.liquid.LegacySurfaceStyle.entries.firstOrNull { it.name == legacyStyle }
+                        ?: com.shiny.music.ui.liquid.LegacySurfaceStyle.Solid
+                    SettingsChoiceRow(
+                        title = "Material",
+                        subtitle = "Real glass needs Android 12 or newer",
+                        options = com.shiny.music.ui.liquid.LegacySurfaceStyle.entries.toList(),
+                        selected = styleNow,
+                        label = { it.label },
+                        optionSubtitle = { it.note },
+                        onSelect = { legacyStyle = it.name },
+                        divider = styleNow != com.shiny.music.ui.liquid.LegacySurfaceStyle.Solid,
+                    )
+                    if (styleNow != com.shiny.music.ui.liquid.LegacySurfaceStyle.Solid) {
+                        SettingsChoiceRow(
+                            title = "Surface opacity",
+                            options = com.shiny.music.ui.liquid.LegacyOpacity.entries.toList(),
+                            selected = com.shiny.music.ui.liquid.LegacyOpacity.entries.firstOrNull { it.name == legacyOpacity }
+                                ?: com.shiny.music.ui.liquid.LegacyOpacity.Medium,
+                            label = { it.label },
+                            onSelect = { legacyOpacity = it.name },
+                        )
+                        SettingsToggleRow(
+                            title = "Edge highlight",
+                            subtitle = "A thin bright rim around panels",
+                            checked = legacyRim,
+                            onCheckedChange = { legacyRim = it },
+                            divider = false,
+                        )
+                    }
                 }
             }
         }
