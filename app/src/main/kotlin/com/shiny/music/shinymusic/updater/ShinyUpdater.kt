@@ -577,10 +577,12 @@ fun saveUpdateAvailableState(context: Context, available: Boolean) {
     sharedPrefs.edit().putBoolean(KEY_UPDATE_AVAILABLE, available).apply()
 }
 
-fun getAutoUpdateCheckSetting(context: Context): Boolean {
-    val sharedPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    return sharedPrefs.getBoolean(KEY_AUTO_UPDATE_CHECK, true)
-}
+/**
+ * Always off. This is a personal build of Shiny with its own changes; an update from Shiny's
+ * releases would replace them. Turned back on when updates are pointed at this app's own repo.
+ */
+@Suppress("UNUSED_PARAMETER")
+fun getAutoUpdateCheckSetting(context: Context): Boolean = false
 
 private const val KEY_LAST_STARTUP_CHECK_MS = "last_startup_update_check_ms"
 private const val STARTUP_UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000L
@@ -608,8 +610,8 @@ fun saveAutoUpdateCheckSetting(context: Context, enabled: Boolean) {
 const val KEY_UPDATE_NOTIFICATIONS = "update_notifications"
 
 fun getUpdateNotificationsSetting(context: Context): Boolean {
-    val sharedPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    return sharedPrefs.getBoolean(KEY_UPDATE_NOTIFICATIONS, true)
+    // Off with automatic updates (see getAutoUpdateCheckSetting).
+    return false
 }
 
 fun saveUpdateNotificationsSetting(context: Context, enabled: Boolean) {

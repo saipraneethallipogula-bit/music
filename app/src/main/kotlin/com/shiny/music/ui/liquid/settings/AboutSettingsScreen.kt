@@ -49,10 +49,6 @@ fun AboutSettingsScreen(navController: NavController) {
     val uriHandler = LocalUriHandler.current
     val colors = Liquid.colors
 
-    var autoCheck by remember { mutableStateOf(getAutoUpdateCheckSetting(context)) }
-    var notifyUpdates by remember { mutableStateOf(getUpdateNotificationsSetting(context)) }
-    val updateAvailable = remember { getUpdateAvailableState(context) }
-    val lastChecked = remember { getLastCheckedTime(context) }
 
     SettingsPage(title = "About", navController = navController) {
         item(key = "identity") {
@@ -63,7 +59,7 @@ fun AboutSettingsScreen(navController: NavController) {
                     .padding(top = 6.dp, bottom = 22.dp),
             ) {
                 Text(
-                    text = "SHINY",
+                    text = "MUSIC",
                     style = LiquidTypography.largeTitle.copy(
                         fontSize = 64.sp,
                         lineHeight = 64.sp,
@@ -89,56 +85,47 @@ fun AboutSettingsScreen(navController: NavController) {
             }
         }
 
+        item(key = "about_music") {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = SettingsGutter)
+                    .padding(bottom = 22.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+            ) {
+                listOf(
+                    "Music is a personal music player, made by changing Shiny, an open-source app by lastdaytheOG. The player, lyrics, bitrate and other changes are this app's own; the rest comes from Shiny and the projects it builds on.",
+                    "It is for personal use only. It is not published or shared, and it is not affiliated with or endorsed by Shiny, Google, YouTube or any music service. Songs, lyrics and artwork belong to their owners and come from third-party services.",
+                    "Shiny is licensed under the GNU General Public License v3.0, and this app keeps that licence. The licence, and the credits for the projects Shiny builds on, are in the app's source code (the LICENSE and NOTICE files). If a copy of this app is ever given to someone, its source code must be given with it.",
+                ).forEach { paragraph ->
+                    Text(text = paragraph, style = LiquidTypography.footnote, color = colors.secondaryLabel)
+                }
+            }
+        }
+
         item(key = "updates") {
             SettingsSection(
                 title = "Updates",
-                footer = if (lastChecked.isNotBlank()) "Last checked $lastChecked." else null,
+                footer = "Updates are off on purpose. An update from Shiny would replace the changes made here. They can be turned on later, once updates come from this app's own repository.",
             ) {
-                SettingsNavRow(
-                    title = if (updateAvailable) "Update available" else "Check for updates",
-                    badge = updateAvailable,
-                    onClick = { navController.navigate("update") },
-                )
-                SettingsToggleRow(
-                    title = "Automatic updates",
-                    checked = autoCheck,
-                    onCheckedChange = {
-                        autoCheck = it
-                        saveAutoUpdateCheckSetting(context, it)
-                        com.shiny.music.shinymusic.updater.UpdateCheckScheduler.sync(context)
-                    },
-                )
-                SettingsToggleRow(
-                    title = "Update notifications",
-                    // Only said while the switch is greyed out, so it never reads as broken.
-                    subtitle = if (autoCheck) null else "Needs automatic updates",
-                    checked = notifyUpdates,
-                    enabled = autoCheck,
-                    onCheckedChange = {
-                        notifyUpdates = it
-                        saveUpdateNotificationsSetting(context, it)
-                    },
-                    divider = false,
-                )
+                SettingsValueRow(title = "Automatic updates", value = "Off")
+                SettingsValueRow(title = "Update notifications", value = "Off", divider = false)
             }
         }
 
         item(key = "information") {
-            SettingsSection(title = "Information") {
-                val sourceUrl = BuildConfig.SOURCE_CODE_URL
+            SettingsSection(title = "Original project") {
                 SettingsNavRow(
-                    title = "What's New",
-                    onClick = { navController.navigate("settings/changelog") },
-                    divider = sourceUrl.isNotEmpty(),
+                    title = "Shiny by lastdaytheOG",
+                    value = "GitHub",
+                    onClick = { uriHandler.openUri("https://github.com/lastdaytheOG/Shiny") },
                 )
-                if (sourceUrl.isNotEmpty()) {
-                    SettingsNavRow(
-                        title = "Source code",
-                        value = if (Uri.parse(sourceUrl).host?.removePrefix("www.") == "github.com") "GitHub" else null,
-                        onClick = { uriHandler.openUri(sourceUrl) },
-                        divider = false,
-                    )
-                }
+                SettingsNavRow(
+                    title = "Licence",
+                    value = "GPL-3.0",
+                    onClick = { uriHandler.openUri("https://www.gnu.org/licenses/gpl-3.0.html") },
+                    divider = false,
+                )
             }
         }
 
