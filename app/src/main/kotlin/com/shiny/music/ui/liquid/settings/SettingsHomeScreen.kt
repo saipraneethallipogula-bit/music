@@ -74,6 +74,12 @@ fun SettingsHomeScreen(navController: NavController) {
         Category("Backup", "settings/backup_restore", painterResource(R.drawable.restore)),
         Category("Supported Links", "settings/supported_links", painterResource(R.drawable.language)),
     )
+    val moreSettings = listOf(
+        Category("Now Playing", "settings/now_playing", painterResource(R.drawable.queue_music)),
+        Category("Playback", "settings/player", painterResource(R.drawable.play)),
+        Category("Content & lyrics", "settings/content", painterResource(R.drawable.lyrics)),
+        Category("Advanced", "settings/advanced", painterResource(R.drawable.tune)),
+    )
     val aboutCategory = Category(
         title = stringResource(R.string.about),
         route = "settings/about",
@@ -147,6 +153,13 @@ fun SettingsHomeScreen(navController: NavController) {
                 }
             }
         }
+        item(key = "group_more") {
+            SettingsSection(title = "More settings") {
+                moreSettings.forEachIndexed { i, item ->
+                    CategoryNavRow(item, divider = i != moreSettings.lastIndex) { navController.navigate(item.route) }
+                }
+            }
+        }
         item(key = "group_about") {
             SettingsSection {
                 CategoryNavRow(aboutCategory, divider = false) { navController.navigate(aboutCategory.route) }
@@ -217,6 +230,7 @@ private val BehaviourNames = mapOf("Count a listen after" to "Count songs after"
 private val VisibleRoutes = setOf(
     "settings/social", "settings/appearance", "settings/audio", "settings/equalizer", "settings/audio/effects", "settings/audio/transition", "settings/customize", "settings/youtube", "settings/integrations", "settings/spotify_import", "settings/storage", "settings/backup_restore", "settings/discord", "settings/together",
     "settings/integrations/listen_together", "settings/supported_links", "settings/about", "settings/changelog", "settings/update",
+    "settings/now_playing", "settings/lyrics", "settings/content", "settings/content/romanization", "settings/player", "settings/advanced",
 )
 
 private fun visibleCatalog(all: List<SettingsEntry>): List<SettingsEntry> = all.mapNotNull { e ->
