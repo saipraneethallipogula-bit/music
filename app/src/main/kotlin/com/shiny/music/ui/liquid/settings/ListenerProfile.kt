@@ -165,6 +165,7 @@ fun ListenerProfileScreen(navController: NavController, imageUrl: String?) {
                         }
                     }
                 }
+                ListeningExportCard(Modifier.padding(horizontal = PageMargin).padding(top = 26.dp))
             }
         },
     )
