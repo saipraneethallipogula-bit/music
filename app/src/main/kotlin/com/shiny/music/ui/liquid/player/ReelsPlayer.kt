@@ -1,6 +1,16 @@
 package com.shiny.music.ui.liquid.player
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
+import kotlinx.coroutines.delay
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
@@ -129,6 +139,9 @@ internal fun ReelsPlayer(sheet: BottomSheetState, navController: NavController, 
     val highlightPref by rememberPreference(LiquidPrefs.LyricHighlight, "")
     val legacyWord by rememberPreference(LiquidPrefs.WordByWord, true)
 
+    // Same fetch the old lyrics pane started when it appeared; it retries a saved "not found" once.
+    RequestLyricsIfMissing(metadata, lyricsEntity)
+
     val clock = rememberStyleClock(sheet.isExpanded, isPlaying, metadata, fast = true)
     val tones = rememberStyleTones(metadata?.thumbnailUrl)
 
@@ -138,6 +151,20 @@ internal fun ReelsPlayer(sheet: BottomSheetState, navController: NavController, 
     var queueOpen by remember { mutableStateOf(false) }
     var lyricsOpen by remember { mutableStateOf(false) }
     var framing by remember { mutableStateOf(false) }
+
+    // A play or pause symbol flashes in the middle after each tap. It is not a button.
+    var tapPulse by remember { mutableIntStateOf(0) }
+    var pulseShowsPlay by remember { mutableStateOf(true) }
+    val pulseAlpha = remember { Animatable(0f) }
+    val pulseScale = remember { Animatable(0.8f) }
+    LaunchedEffect(tapPulse) {
+        if (tapPulse == 0) return@LaunchedEffect
+        pulseScale.snapTo(0.8f)
+        pulseAlpha.snapTo(1f)
+        launch { pulseScale.animateTo(1f, tween(220)) }
+        delay(420)
+        pulseAlpha.animateTo(0f, tween(260))
+    }
 
     // Where the cover sits when it is wider than the screen: -1 shows its left edge, 1 its
     // right. Remembered per song.
@@ -219,7 +246,13 @@ internal fun ReelsPlayer(sheet: BottomSheetState, navController: NavController, 
                         .fillMaxSize()
                         .pointerInput(framing, queueOpen, lyricsOpen) {
                             detectTapGestures(
-                                onTap = { if (!framing && !queueOpen && !lyricsOpen) playerConnection.togglePlayPause() },
+                                onTap = {
+                                    if (!framing && !queueOpen && !lyricsOpen) {
+                                        pulseShowsPlay = !playerConnection.isPlaying.value
+                                        playerConnection.togglePlayPause()
+                                        tapPulse++
+                                    }
+                                },
                                 onLongPress = {
                                     if (!queueOpen && !lyricsOpen) {
                                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -284,20 +317,23 @@ internal fun ReelsPlayer(sheet: BottomSheetState, navController: NavController, 
             }
         }
 
+        // A little dimming over the whole cover, so bright artwork can't wash out the text.
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.28f)))
+
         // Legibility scrims for the lyrics above and the controls below.
         Box(
             Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(0.5f)
                 .align(Alignment.TopCenter)
-                .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent))),
+                .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent))),
         )
         Box(
             Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(0.42f)
                 .align(Alignment.BottomCenter)
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)))),
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f)))),
         )
 
         AnimatedVisibility(
@@ -347,10 +383,34 @@ internal fun ReelsPlayer(sheet: BottomSheetState, navController: NavController, 
                     )
                 }
 
-                // Lyrics: three lines in the top half; a tap opens the full lyrics page.
+                // Tap feedback: a glass-style circle with the new state's symbol, fading out.
+                Box(
+                    Modifier
+                        .align(Alignment.Center)
+                        .size(92.dp)
+                        .graphicsLayer {
+                            alpha = pulseAlpha.value
+                            scaleX = pulseScale.value
+                            scaleY = pulseScale.value
+                        }
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.16f))
+                        .border(1.dp, Color.White.copy(alpha = 0.38f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(if (pulseShowsPlay) R.drawable.play else R.drawable.pause),
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(42.dp),
+                    )
+                }
+
+                // Lyrics: five lines in the top half; a tap opens the full lyrics page.
                 if (!queueOpen && !lyricsOpen) {
                     ReelsLyricsPreview(
                         raw = lyricsEntity?.lyrics?.trim(),
+                        trackId = metadata?.id,
                         positionProvider = { clock.positionMs + (currentSong?.song?.lyricsOffset ?: 0).toLong() },
                         highlightPref = highlightPref,
                         legacyWord = legacyWord,
@@ -386,6 +446,16 @@ internal fun ReelsPlayer(sheet: BottomSheetState, navController: NavController, 
                                 color = NowPlayingInk.secondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                ) {
+                                    // Same as the original player: close it, then open the first artist's page.
+                                    metadata?.artists?.firstOrNull()?.id?.let { id ->
+                                        sheet.collapseSoft()
+                                        navController.navigate("artist/$id")
+                                    }
+                                },
                             )
                         }
                         Spacer(Modifier.width(8.dp))
@@ -496,73 +566,132 @@ internal fun ReelsPlayer(sheet: BottomSheetState, navController: NavController, 
 }
 
 /**
- * The previous, current and next lyric line, left-aligned. The current line is bright and,
- * when the lyrics carry real word timings (or the user asked for word by word), fills word by
- * word; otherwise the whole line is lit. The block stays put and the lines slide as the song moves.
+ * Five lyric lines, left-aligned: two before, the current one, two after. The current line is
+ * bright and, when the lyrics carry real word timings (or the user asked for word by word),
+ * fills word by word; otherwise the whole line is lit.
+ *
+ * What shows depends on what exists: synced lyrics play along; plain lyrics show their first
+ * lines still; while the lookup runs a faint "Looking for lyrics" shows; and when nothing was
+ * found a faint "Lyrics unavailable". Only the first two open the full lyrics page on a tap, so
+ * a tap elsewhere keeps playing or pausing.
  */
 @Composable
 private fun ReelsLyricsPreview(
     raw: String?,
+    trackId: String?,
     positionProvider: () -> Long,
     highlightPref: String,
     legacyWord: Boolean,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val notFound = com.shiny.music.db.entities.LyricsEntity.LYRICS_NOT_FOUND
+    val hasText = raw != null && raw.isNotBlank() && raw != notFound
+    val synced = hasText && raw!!.contains(SyncedTag)
     val lines = remember(raw) {
-        if (raw.isNullOrBlank() || raw == com.shiny.music.db.entities.LyricsEntity.LYRICS_NOT_FOUND || !raw.contains(SyncedTag)) {
-            emptyList()
+        if (synced) {
+            LyricsUtils.parseLyrics(raw!!).filter { it.text.isNotBlank() }.sortedBy { it.time }
         } else {
-            LyricsUtils.parseLyrics(raw).filter { it.text.isNotBlank() }.sortedBy { it.time }
+            emptyList()
         }
     }
-    // Nothing to show for songs without synced lyrics: the cover stays clean.
-    if (lines.isEmpty()) return
-
-    val hasRealWords = remember(lines) { lines.any { !it.words.isNullOrEmpty() } }
-    val wordFill = when (highlightPref) {
-        "word" -> true
-        "line" -> false
-        "auto" -> hasRealWords
-        else -> legacyWord && hasRealWords
+    val plain = remember(raw) {
+        if (hasText && !synced) raw!!.lines().map { it.trim() }.filter { it.isNotEmpty() }.take(5) else emptyList()
     }
 
-    val position = positionProvider()
-    val index = LyricsUtils.findCurrentLineIndex(lines, position)
+    // A lookup that never answers (offline, say) turns into "unavailable" instead of waiting forever.
+    var timedOut by remember(trackId) { mutableStateOf(false) }
+    LaunchedEffect(trackId, raw == null) {
+        if (raw == null) {
+            delay(12_000)
+            timedOut = true
+        }
+    }
 
-    Box(
-        modifier.clickable(
-            interactionSource = remember { MutableInteractionSource() },
-            indication = null,
-            onClick = onOpen,
-        ),
-        contentAlignment = Alignment.TopStart,
-    ) {
-        AnimatedContent(
-            targetState = index,
-            transitionSpec = {
-                (slideInVertically { it / 4 } + fadeIn()) togetherWith (slideOutVertically { -it / 4 } + fadeOut())
-            },
-            label = "reelsLyrics",
-        ) { shown ->
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                lines.getOrNull(shown - 1)?.let { ReelsLine(it, state = LineState.Past, position = position, wordFill = false) }
-                lines.getOrNull(shown)?.let { ReelsLine(it, state = LineState.Current, position = position, wordFill = wordFill) }
-                lines.getOrNull(shown + 1)?.let { ReelsLine(it, state = LineState.Next, position = position, wordFill = false) }
+    val open = Modifier.clickable(
+        interactionSource = remember { MutableInteractionSource() },
+        indication = null,
+        onClick = onOpen,
+    )
+
+    when {
+        lines.isNotEmpty() -> {
+            val hasRealWords = remember(lines) { lines.any { !it.words.isNullOrEmpty() } }
+            val wordFill = when (highlightPref) {
+                "word" -> true
+                "line" -> false
+                "auto" -> hasRealWords
+                else -> legacyWord && hasRealWords
+            }
+            val position = positionProvider()
+            val index = LyricsUtils.findCurrentLineIndex(lines, position)
+            Box(modifier.then(open), contentAlignment = Alignment.TopStart) {
+                AnimatedContent(
+                    targetState = index,
+                    transitionSpec = {
+                        (slideInVertically { it / 4 } + fadeIn()) togetherWith (slideOutVertically { -it / 4 } + fadeOut())
+                    },
+                    label = "reelsLyrics",
+                ) { shown ->
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        lines.getOrNull(shown - 2)?.let { ReelsLine(it, LineState.Far, position, false) }
+                        lines.getOrNull(shown - 1)?.let { ReelsLine(it, LineState.Near, position, false) }
+                        lines.getOrNull(shown)?.let { ReelsLine(it, LineState.Current, position, wordFill) }
+                        lines.getOrNull(shown + 1)?.let { ReelsLine(it, LineState.Near, position, false) }
+                        lines.getOrNull(shown + 2)?.let { ReelsLine(it, LineState.Far, position, false) }
+                    }
+                }
             }
         }
+
+        plain.isNotEmpty() -> {
+            Box(modifier.then(open), contentAlignment = Alignment.TopStart) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    plain.forEach { line ->
+                        Text(
+                            text = line,
+                            style = PlayerType.stageTitle.copy(fontSize = 19.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold),
+                            color = NowPlayingInk.primary.copy(alpha = 0.7f),
+                            textAlign = TextAlign.Start,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+        }
+
+        raw == null && !timedOut -> ReelsLyricsNote("Looking for lyrics…", modifier)
+        else -> ReelsLyricsNote("Lyrics unavailable", modifier)
+    }
+}
+
+/** A faint, untouchable note in the lyrics spot, so a tap there still plays or pauses. */
+@Composable
+private fun ReelsLyricsNote(text: String, modifier: Modifier) {
+    Box(modifier, contentAlignment = Alignment.TopStart) {
+        Text(
+            text = text,
+            style = PlayerType.stageTitle.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
+            color = NowPlayingInk.primary.copy(alpha = 0.42f),
+        )
     }
 }
 
 private val SyncedTag = Regex("\\[\\d+:\\d+")
 
-private enum class LineState { Past, Current, Next }
+private enum class LineState { Far, Near, Current }
 
 @Composable
 private fun ReelsLine(entry: LyricsEntry, state: LineState, position: Long, wordFill: Boolean) {
     val bright = NowPlayingInk.primary
-    val dim = bright.copy(alpha = 0.42f)
-    val size = if (state == LineState.Current) 26.sp else 20.sp
+    val dim = bright.copy(alpha = if (state == LineState.Far) 0.26f else 0.42f)
+    val size = when (state) {
+        LineState.Current -> 26.sp
+        LineState.Near -> 20.sp
+        LineState.Far -> 17.sp
+    }
     val text: AnnotatedString = if (state == LineState.Current && wordFill && !entry.words.isNullOrEmpty()) {
         buildAnnotatedString {
             entry.words.orEmpty().forEachIndexed { i, word ->
@@ -585,7 +714,11 @@ private fun ReelsLine(entry: LyricsEntry, state: LineState, position: Long, word
         ),
         color = if (state == LineState.Current) bright else dim,
         textAlign = TextAlign.Start,
-        maxLines = 3,
+        maxLines = when (state) {
+            LineState.Current -> 3
+            LineState.Near -> 2
+            LineState.Far -> 1
+        },
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.fillMaxWidth(),
     )
