@@ -110,6 +110,20 @@ enum class AudioQuality(val targetBitrate: Int?, val label: String, val approxKb
     AUTO(null, "Auto", "High on Wi-Fi, Low on mobile data", "varies"),
 }
 
+val ArtworkQualityKey = stringPreferencesKey("artworkQuality")
+
+/**
+ * How large a cover the app asks for. [maxPx] is a ceiling, never an upscale. [AUTO] has no size of
+ * its own: it is [LOW] with Data Saver on or on mobile data, and [HIGH] otherwise.
+ */
+enum class ArtworkQuality(val maxPx: Int?, val label: String, val note: String) {
+    AUTO(null, "Auto", "Low with Data Saver or mobile data, otherwise High"),
+    LOW(400, "Low", "About 400 px, the smallest download"),
+    MEDIUM(720, "Medium", "About 720 px"),
+    HIGH(1080, "High", "About 1080 px"),
+    ORIGINAL(Int.MAX_VALUE, "Original", "The largest cover available"),
+}
+
 val DownloadQualityKey = stringPreferencesKey("downloadQuality")
 
 enum class DownloadQuality {

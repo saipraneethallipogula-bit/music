@@ -142,6 +142,7 @@ internal fun ReelsPlayer(sheet: BottomSheetState, navController: NavController, 
     // Same fetch the old lyrics pane started when it appeared; it retries a saved "not found" once.
     RequestLyricsIfMissing(metadata, lyricsEntity)
 
+    val coverPx = com.shiny.music.ui.liquid.rememberArtworkPx(1080)
     val clock = rememberStyleClock(sheet.isExpanded, isPlaying, metadata, fast = true)
     val tones = rememberStyleTones(metadata?.thumbnailUrl)
 
@@ -265,7 +266,7 @@ internal fun ReelsPlayer(sheet: BottomSheetState, navController: NavController, 
                     val model: Any? = when (page) {
                         0 -> neighbours.first?.model
                         2 -> neighbours.second?.model
-                        else -> metadata?.thumbnailUrl?.resize(1080, 1080)
+                        else -> metadata?.thumbnailUrl?.resize(coverPx, coverPx)
                     }
                     if (model != null) {
                         AsyncImage(

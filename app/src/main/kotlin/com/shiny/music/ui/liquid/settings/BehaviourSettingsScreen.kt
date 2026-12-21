@@ -19,6 +19,8 @@ import com.shiny.music.constants.AudioQuality
 import com.shiny.music.constants.AudioQualityKey
 import com.shiny.music.constants.AutoSkipNextOnErrorKey
 import com.shiny.music.constants.ContentCountryKey
+import com.shiny.music.constants.ArtworkQuality
+import com.shiny.music.constants.ArtworkQualityKey
 import com.shiny.music.constants.CountryCodeToName
 import com.shiny.music.constants.DataSaverEnabledKey
 import com.shiny.music.constants.EnableHapticsKey
@@ -40,6 +42,7 @@ fun BehaviourSettingsScreen(navController: NavController) {
     val context = LocalContext.current
     var dataSaver by rememberPreference(DataSaverEnabledKey, false)
     var audioQualityName by rememberPreference(AudioQualityKey, AudioQuality.OPUS.name)
+    var artworkQualityName by rememberPreference(ArtworkQualityKey, ArtworkQuality.AUTO.name)
     var skipSilence by rememberPreference(SkipSilenceKey, false)
     var historySeconds by rememberPreference(HistoryDuration, 30f)
     var skipOnError by rememberPreference(AutoSkipNextOnErrorKey, true)
@@ -73,6 +76,15 @@ fun BehaviourSettingsScreen(navController: NavController) {
                     label = { it.label },
                     optionSubtitle = { "${it.approxKbps} · ${it.approxMbPerHour}" },
                     onSelect = { audioQualityName = it.name },
+                )
+                SettingsChoiceRow(
+                    title = "Artwork quality",
+                    subtitle = "Smaller covers use less data. Applies to covers as they load",
+                    options = ArtworkQuality.entries.toList(),
+                    selected = ArtworkQuality.entries.firstOrNull { it.name == artworkQualityName } ?: ArtworkQuality.AUTO,
+                    label = { it.label },
+                    optionSubtitle = { it.note },
+                    onSelect = { artworkQualityName = it.name },
                 )
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     // Local songs read the .lrc file saved beside them; Android 11+ needs this switch.
