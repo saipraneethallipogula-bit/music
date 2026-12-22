@@ -625,6 +625,14 @@ private fun ReelsLyricsPreview(
             emptyList()
         }
     }
+    // For the Playback logs: what was read, so a highlight that stops partway can be traced.
+    LaunchedEffect(cleaned, kind) {
+        val total = cleaned.orEmpty().lines().count { it.isNotBlank() }
+        Timber.tag("LyricsParse").i(
+            "kind=%s fileLines=%d parsed=%d first=%dms last=%dms",
+            kind, total, lines.size, lines.firstOrNull()?.time ?: -1L, lines.lastOrNull()?.time ?: -1L,
+        )
+    }
     val plain = remember(cleaned, kind) {
         if (kind == LyricsKind.PLAIN) cleaned.orEmpty().lines().map { it.trim() }.filter { it.isNotEmpty() }.take(5) else emptyList()
     }
