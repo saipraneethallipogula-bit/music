@@ -1,6 +1,9 @@
 package com.shiny.music.ui.liquid.player
 
 import androidx.activity.compose.BackHandler
+import com.shiny.music.LocalDatabase
+import com.shiny.music.LocalSyncUtils
+import timber.log.Timber
 import androidx.compose.animation.core.Animatable
 import com.shiny.music.ui.liquid.player.styles.ring.ExpressiveLyrics
 import com.shiny.music.ui.liquid.player.styles.ring.LocalRingShowing
@@ -138,6 +141,21 @@ internal fun ReelsPlayer(sheet: BottomSheetState, navController: NavController, 
     val currentSong by playerConnection.currentSong.collectAsState()
     val lyricsEntity by playerConnection.currentLyrics.collectAsState()
     val liked = currentSong?.song?.liked == true
+    val database = LocalDatabase.current
+    val syncUtils = LocalSyncUtils.current
+    // Likes the way the song menu does: update the saved song, then sync it. The playing song's own
+    // row is used, and every step is logged, so a failure shows in Settings → Content → Playback logs.
+    val onLike: () -> Unit = {
+        val song = currentSong?.song
+        if (song == null) {
+            Timber.tag("ReelsLike").w("Like tapped, but there is no current song yet")
+        } else {
+            val toggled = song.toggleLike()
+            database.query { update(toggled) }
+            syncUtils.likeSong(toggled)
+            Timber.tag("ReelsLike").i("Like %s: %s -> %s", song.id, song.liked, toggled.liked)
+        }
+    }
     val neighbours = rememberQueueNeighbours(playerConnection)
     val showVolume by rememberPreference(LiquidPrefs.ShowVolume, true)
     val highlightPref by rememberPreference(LiquidPrefs.LyricHighlight, "")
@@ -471,7 +489,7 @@ internal fun ReelsPlayer(sheet: BottomSheetState, navController: NavController, 
                             icon = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                             label = stringResource(if (liked) R.string.liked else R.string.like),
                             iconSize = 20.dp,
-                            onClick = { playerConnection.toggleLike() },
+                            onClick = onLike,
                         )
                         Spacer(Modifier.width(4.dp))
                         StageGlassButton(
