@@ -936,7 +936,9 @@ class MusicService :
             val isLocalSong = com.shiny.music.lyrics.LocalLrcReader.isLocalId(mediaMetadata.id)
             if (!showLyrics && !isLocalSong) return@collectLatest
             val stored = database.lyrics(mediaMetadata.id).first()
-            val recheck = stored != null &&
+            // Lyrics already saved for a song on the device (from its .lrc file or an earlier lookup)
+            // are never searched for again: a second lookup could only replace them with worse ones.
+            val recheck = !isLocalSong && stored != null &&
                 stored.lyrics.isNotBlank() && stored.lyrics != LyricsEntity.LYRICS_NOT_FOUND &&
                 !LyricsPick.isStudioTimed(stored.provider) &&
                 lyricsRechecked.add(mediaMetadata.id)

@@ -201,6 +201,9 @@ internal fun RequestLyricsIfMissing(metadata: MediaMetadata?, lyricsEntity: Lyri
     val database = LocalDatabase.current
     val scope = rememberCoroutineScope()
     LaunchedEffect(metadata?.id, lyricsEntity) {
+        // A song on the device gets its lyrics from the library scan and from the playback service,
+        // never from here: two fetches racing each other could overwrite good lyrics with worse.
+        if (metadata != null && com.shiny.music.lyrics.LocalLrcReader.isLocalId(metadata.id)) return@LaunchedEffect
         // A song saved as "no lyrics" gets another look: a local one each time (its .lrc may have
         // been added), any other once per app session (a provider may have failed or been slow).
         val retryLocal = metadata != null && lyricsEntity != null &&

@@ -305,7 +305,84 @@ constructor(
             "Scan: %d songs, %d skipped as not music, %d removed, %d kept hidden (automatic=%s)",
             summary.scannedSongs, summary.skippedFiles, summary.removedSongs, summary.keptHidden, automatic,
         )
+        runCatching { indexLyrics() }
+            .onFailure { Timber.tag(TAG).w(it, "Pairing lyrics files failed") }
         return@withContext summary
+    }
+
+    /**
+     * Pairs every local song with the `.lrc` file beside it and saves that file's lyrics, so playback
+     * never has to search for them. Matching is done per folder (see [LocalLrcMatcher]). A file is read
+     * again only when it changed. Lyrics the user already has are kept, except that a timed file
+     * replaces untimed ones. Returns how many songs were saved this time.
+     */
+    suspend fun indexLyrics(): Int = withContext(Dispatchers.IO) {
+        val ids = database.localSongIds().toHashSet()
+        if (ids.isEmpty()) return@withContext 0
+        val memo = context.getSharedPreferences("local_lyrics_index", Context.MODE_PRIVATE)
+        val remember = memo.edit()
+        var saved = 0
+        val byFolder = queryAudioPaths(ids).groupBy { java.io.File(it.path).parentFile }
+        for ((folder, rows) in byFolder) {
+            if (folder == null) continue
+            val lrcFiles = com.shiny.music.lyrics.LocalLrcReader.lrcFilesIn(folder)
+            if (lrcFiles.isEmpty()) continue
+            val songs = rows.map {
+                com.shiny.music.lyrics.LocalLrcMatcher.Song(
+                    id = it.id,
+                    base = java.io.File(it.path).nameWithoutExtension,
+                    title = it.title,
+                    artist = it.artist,
+                )
+            }
+            for ((id, file) in com.shiny.music.lyrics.LocalLrcMatcher.match(songs, lrcFiles)) {
+                val stamp = "${file.absolutePath}|${file.lastModified()}|${file.length()}"
+                val stored = database.lyrics(id).first()
+                val providerName = com.shiny.music.lyrics.LocalLrcReader.PROVIDER_NAME
+                if (stored?.provider == providerName && memo.getString(id, null) == stamp) continue
+                val text = com.shiny.music.lyrics.LocalLrcReader.readFile(file)
+                    ?.let { com.shiny.music.lyrics.LyricsClassifier.clean(it) }
+                    ?.takeIf { it.isNotBlank() }
+                    ?: continue
+                val replaceable = stored == null ||
+                    stored.lyrics.isBlank() ||
+                    stored.lyrics == com.shiny.music.db.entities.LyricsEntity.LYRICS_NOT_FOUND ||
+                    stored.provider == providerName ||
+                    (!com.shiny.music.lyrics.LyricsClassifier.hasTimeTags(stored.lyrics) &&
+                        com.shiny.music.lyrics.LyricsClassifier.hasTimeTags(text))
+                if (!replaceable) continue
+                database.withTransaction {
+                    upsert(com.shiny.music.db.entities.LyricsEntity(id = id, lyrics = text, provider = providerName))
+                }
+                remember.putString(id, stamp)
+                saved++
+            }
+        }
+        remember.apply()
+        Timber.tag(TAG).d("Lyrics files: %d songs paired and saved", saved)
+        saved
+    }
+
+    private data class AudioPath(val id: String, val path: String, val title: String?, val artist: String?)
+
+    @Suppress("DEPRECATION")
+    private fun queryAudioPaths(ids: Set<String>): List<AudioPath> {
+        val out = ArrayList<AudioPath>()
+        val projection = arrayOf(
+            MediaStore.Audio.Media._ID,
+            MediaStore.MediaColumns.DATA,
+            MediaStore.Audio.Media.TITLE,
+            MediaStore.Audio.Media.ARTIST,
+        )
+        context.contentResolver.query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, projection, null, null, null)?.use { c ->
+            while (c.moveToNext()) {
+                val id = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, c.getLong(0)).toString()
+                if (id !in ids) continue
+                val path = c.getString(1) ?: continue
+                out += AudioPath(id, path, c.getString(2), c.getString(3))
+            }
+        }
+        return out
     }
 
     /**
