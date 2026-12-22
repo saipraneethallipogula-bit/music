@@ -97,7 +97,7 @@ class LyricsPick(
 
         fun isStudioTimed(provider: String): Boolean = provider in StudioTimed
 
-        fun looksSynced(lyrics: String): Boolean = lyrics.trimStart().startsWith("[")
+        fun looksSynced(lyrics: String): Boolean = LyricsClassifier.hasTimeTags(lyrics)
 
         /**
          * Whether the timestamps say anything: at least two distinct times, and no single

@@ -78,6 +78,7 @@ constructor(
                     mediaMetadata.artists.joinToString { it.name },
                 )
             }
+            local = local?.let { LyricsClassifier.clean(it) }
             if (local != null && (localOnly || LyricsPick.looksSynced(local))) {
                 return LyricsWithProvider(local, LocalLrcReader.PROVIDER_NAME)
             }

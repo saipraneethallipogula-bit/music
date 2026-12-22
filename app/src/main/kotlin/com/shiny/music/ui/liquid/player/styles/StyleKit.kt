@@ -136,9 +136,9 @@ internal fun rememberSyncedLines(metadata: MediaMetadata?): List<LyricsEntry> {
     val playerConnection = LocalPlayerConnection.current ?: return emptyList()
     val entity by playerConnection.currentLyrics.collectAsState(initial = null)
     RequestLyricsIfMissing(metadata, entity)
-    val raw = entity?.lyrics?.trim()
+    val raw = entity?.lyrics?.trim()?.let { com.shiny.music.lyrics.LyricsClassifier.clean(it) }
     val quick = remember(raw) {
-        if (raw == null || raw == LyricsEntity.LYRICS_NOT_FOUND || !raw.startsWith("[")) {
+        if (raw == null || raw == LyricsEntity.LYRICS_NOT_FOUND || !com.shiny.music.lyrics.LyricsClassifier.hasTimeTags(raw)) {
             emptyList()
         } else if (raw.length <= 512) {
             LyricsUtils.parseLyrics(raw).filter { it.text.isNotBlank() }.sortedBy { it.time }

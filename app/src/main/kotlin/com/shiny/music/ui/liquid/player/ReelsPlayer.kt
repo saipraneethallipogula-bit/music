@@ -5,6 +5,8 @@ import com.shiny.music.LocalDatabase
 import com.shiny.music.LocalSyncUtils
 import timber.log.Timber
 import androidx.compose.animation.core.Animatable
+import com.shiny.music.lyrics.LyricsClassifier
+import com.shiny.music.lyrics.LyricsKind
 import com.shiny.music.ui.liquid.player.styles.ring.ExpressiveLyrics
 import com.shiny.music.ui.liquid.player.styles.ring.LocalRingShowing
 import com.shiny.music.ui.liquid.player.styles.ring.rememberLivePosition
@@ -613,18 +615,18 @@ private fun ReelsLyricsPreview(
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val notFound = com.shiny.music.db.entities.LyricsEntity.LYRICS_NOT_FOUND
-    val hasText = raw != null && raw.isNotBlank() && raw != notFound
-    val synced = hasText && raw!!.contains(SyncedTag)
-    val lines = remember(raw) {
-        if (synced) {
-            LyricsUtils.parseLyrics(raw!!).filter { it.text.isNotBlank() }.sortedBy { it.time }
+    // One rule for every song, local or online: word timings, else line timings, else plain text.
+    val cleaned = remember(raw) { raw?.let { LyricsClassifier.clean(it) } }
+    val kind = remember(cleaned) { LyricsClassifier.classify(cleaned) }
+    val lines = remember(cleaned, kind) {
+        if (kind == LyricsKind.WORD || kind == LyricsKind.LINE) {
+            LyricsUtils.parseLyrics(cleaned.orEmpty()).filter { it.text.isNotBlank() }.sortedBy { it.time }
         } else {
             emptyList()
         }
     }
-    val plain = remember(raw) {
-        if (hasText && !synced) raw!!.lines().map { it.trim() }.filter { it.isNotEmpty() }.take(5) else emptyList()
+    val plain = remember(cleaned, kind) {
+        if (kind == LyricsKind.PLAIN) cleaned.orEmpty().lines().map { it.trim() }.filter { it.isNotEmpty() }.take(5) else emptyList()
     }
 
     // A lookup that never answers (offline, say) turns into "unavailable" instead of waiting forever.
@@ -660,12 +662,11 @@ private fun ReelsLyricsPreview(
         }
 
         lines.isNotEmpty() -> {
-            val hasRealWords = remember(lines) { lines.any { !it.words.isNullOrEmpty() } }
-            val wordFill = when (highlightPref) {
-                "word" -> true
+            // Word fill only for lyrics that carry word timings; line-timed lyrics light the whole line.
+            val wordFill = kind == LyricsKind.WORD && when (highlightPref) {
                 "line" -> false
-                "auto" -> hasRealWords
-                else -> legacyWord && hasRealWords
+                "word", "auto" -> true
+                else -> legacyWord
             }
             val position = positionProvider()
             val index = LyricsUtils.findCurrentLineIndex(lines, position)
@@ -723,7 +724,6 @@ private fun ReelsLyricsNote(text: String, modifier: Modifier) {
     }
 }
 
-private val SyncedTag = Regex("\\[\\d+:\\d+")
 
 private enum class LineState { Far, Near, Current }
 
