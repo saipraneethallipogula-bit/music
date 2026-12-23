@@ -66,30 +66,29 @@ constructor(
     suspend fun getLyrics(mediaMetadata: MediaMetadata, localOnly: Boolean = false): LyricsWithProvider {
         currentLyricsJob?.cancel()
 
-        // A synced `.lrc` saved next to a song on the device wins, and needs no network. A plain
-        // one is kept as the fallback while the online providers look for a synced file.
-        var local: String? = null
+        // The switch under Data Saver decides where a song on the device gets its lyrics:
+        // on, only from the .lrc file beside it (no data); off, only from the online providers.
         if (LocalLrcReader.isLocalId(mediaMetadata.id)) {
-            local = withContext(Dispatchers.IO) {
-                LocalLrcReader.read(
-                    context,
-                    mediaMetadata.id,
-                    mediaMetadata.title,
-                    mediaMetadata.artists.joinToString { it.name },
-                )
+            val fromFile = localOnly || withContext(Dispatchers.IO) {
+                context.dataStore.data.first()[com.shiny.music.constants.LocalLyricsFromFileKey] ?: true
             }
-            local = local?.let { LyricsClassifier.clean(it) }
-            if (local != null && (localOnly || LyricsPick.looksSynced(local))) {
-                return LyricsWithProvider(local, LocalLrcReader.PROVIDER_NAME)
+            if (fromFile) {
+                val local = withContext(Dispatchers.IO) {
+                    LocalLrcReader.read(
+                        context,
+                        mediaMetadata.id,
+                        mediaMetadata.title,
+                        mediaMetadata.artists.joinToString { it.name },
+                    )
+                }?.let { LyricsClassifier.clean(it) }?.takeIf { it.isNotBlank() }
+                return if (local != null) {
+                    LyricsWithProvider(local, LocalLrcReader.PROVIDER_NAME)
+                } else {
+                    LyricsWithProvider(LYRICS_NOT_FOUND, "Unknown")
+                }
             }
-            if (local == null && localOnly) return LyricsWithProvider(LYRICS_NOT_FOUND, "Unknown")
         }
-
-        val online = getOnlineLyrics(mediaMetadata)
-        if (local != null && (online.lyrics == LYRICS_NOT_FOUND || !LyricsPick.looksSynced(online.lyrics.orEmpty()))) {
-            return LyricsWithProvider(local, LocalLrcReader.PROVIDER_NAME)
-        }
-        return online
+        return getOnlineLyrics(mediaMetadata)
     }
 
     private suspend fun getOnlineLyrics(mediaMetadata: MediaMetadata): LyricsWithProvider {

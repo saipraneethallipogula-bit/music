@@ -5,6 +5,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -43,6 +44,7 @@ fun BehaviourSettingsScreen(navController: NavController) {
     var dataSaver by rememberPreference(DataSaverEnabledKey, false)
     var audioQualityName by rememberPreference(AudioQualityKey, AudioQuality.OPUS.name)
     var artworkQualityName by rememberPreference(ArtworkQualityKey, ArtworkQuality.AUTO.name)
+    var localLyricsFromFile by rememberPreference(com.shiny.music.constants.LocalLyricsFromFileKey, true)
     var skipSilence by rememberPreference(SkipSilenceKey, false)
     var historySeconds by rememberPreference(HistoryDuration, 30f)
     var skipOnError by rememberPreference(AutoSkipNextOnErrorKey, true)
@@ -86,15 +88,32 @@ fun BehaviourSettingsScreen(navController: NavController) {
                     optionSubtitle = { it.note },
                     onSelect = { artworkQualityName = it.name },
                 )
+                SettingsToggleRow(
+                    title = "Local songs: lyrics from files",
+                    subtitle = "On: songs on this device use the .lrc file saved beside them, no data used. " +
+                        "Off: their lyrics are looked up online, like any other song",
+                    checked = localLyricsFromFile,
+                    onCheckedChange = { localLyricsFromFile = it },
+                )
+                // What the last library scan found, to see at a glance why a song has no lyrics.
+                val lyricsReport = remember {
+                    runCatching {
+                        context.getSharedPreferences("local_lyrics_index", android.content.Context.MODE_PRIVATE)
+                            .getString("_report", null)
+                    }.getOrNull()
+                }
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R && lyricsReport != null) {
+                    SettingsValueRow(title = "Lyric files (.lrc)", value = "", subtitle = lyricsReport)
+                }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     // Local songs read the .lrc file saved beside them; Android 11+ needs this switch.
                     SettingsNavRow(
                         title = "Lyric files (.lrc)",
-                        subtitle = if (android.os.Environment.isExternalStorageManager()) {
+                        subtitle = (if (android.os.Environment.isExternalStorageManager()) {
                             "Allowed: lyrics saved next to local songs are used"
                         } else {
                             "Allow all files access so lyrics saved next to local songs can be read"
-                        },
+                        }) + (lyricsReport?.let { "\n$it" } ?: ""),
                         onClick = {
                             runCatching {
                                 context.startActivity(

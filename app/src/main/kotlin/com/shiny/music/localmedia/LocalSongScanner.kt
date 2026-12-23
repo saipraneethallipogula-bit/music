@@ -317,16 +317,35 @@ constructor(
      * replaces untimed ones. Returns how many songs were saved this time.
      */
     suspend fun indexLyrics(): Int = withContext(Dispatchers.IO) {
+        val providerName = com.shiny.music.lyrics.LocalLrcReader.PROVIDER_NAME
+        val notFound = com.shiny.music.db.entities.LyricsEntity.LYRICS_NOT_FOUND
+        val memo = context.getSharedPreferences("local_lyrics_index", Context.MODE_PRIVATE)
+        // The switch under Data Saver: off means local songs use online lyrics, so no file is read.
+        val fromFile = context.dataStore.data.first()[com.shiny.music.constants.LocalLyricsFromFileKey] ?: true
+        if (!fromFile) {
+            memo.edit().putString("_report", "Not used: local songs take lyrics from online").apply()
+            return@withContext 0
+        }
         val ids = database.localSongIds().toHashSet()
         if (ids.isEmpty()) return@withContext 0
-        val memo = context.getSharedPreferences("local_lyrics_index", Context.MODE_PRIVATE)
         val remember = memo.edit()
+        var folders = 0
+        var notListable = 0
+        var filesFound = 0
+        var paired = 0
+        var unreadable = 0
         var saved = 0
         val byFolder = queryAudioPaths(ids).groupBy { java.io.File(it.path).parentFile }
         for ((folder, rows) in byFolder) {
             if (folder == null) continue
-            val lrcFiles = com.shiny.music.lyrics.LocalLrcReader.lrcFilesIn(folder)
+            folders++
+            val lrcFiles = com.shiny.music.lyrics.LocalLrcReader.lrcFilesOrNull(folder)
+            if (lrcFiles == null) {
+                notListable++
+                continue
+            }
             if (lrcFiles.isEmpty()) continue
+            filesFound += lrcFiles.size
             val songs = rows.map {
                 com.shiny.music.lyrics.LocalLrcMatcher.Song(
                     id = it.id,
@@ -335,21 +354,27 @@ constructor(
                     artist = it.artist,
                 )
             }
-            for ((id, file) in com.shiny.music.lyrics.LocalLrcMatcher.match(songs, lrcFiles)) {
+            val matches = com.shiny.music.lyrics.LocalLrcMatcher.match(songs, lrcFiles)
+            paired += matches.size
+            for ((id, file) in matches) {
                 val stamp = "${file.absolutePath}|${file.lastModified()}|${file.length()}"
                 val stored = database.lyrics(id).first()
-                val providerName = com.shiny.music.lyrics.LocalLrcReader.PROVIDER_NAME
-                if (stored?.provider == providerName && memo.getString(id, null) == stamp) continue
+                val have = stored != null && stored.lyrics.isNotBlank() && stored.lyrics != notFound
+                // Already applied once: later changes to the lyrics (a hand-picked match) are left alone.
+                if (have && memo.getString(id, null) == stamp) continue
                 val text = com.shiny.music.lyrics.LocalLrcReader.readFile(file)
                     ?.let { com.shiny.music.lyrics.LyricsClassifier.clean(it) }
                     ?.takeIf { it.isNotBlank() }
-                    ?: continue
-                val replaceable = stored == null ||
-                    stored.lyrics.isBlank() ||
-                    stored.lyrics == com.shiny.music.db.entities.LyricsEntity.LYRICS_NOT_FOUND ||
-                    stored.provider == providerName ||
-                    (!com.shiny.music.lyrics.LyricsClassifier.hasTimeTags(stored.lyrics) &&
-                        com.shiny.music.lyrics.LyricsClassifier.hasTimeTags(text))
+                if (text == null) {
+                    unreadable++
+                    continue
+                }
+                // The file is the user's own, so a timed one replaces whatever was saved; an untimed
+                // one only replaces nothing or untimed lyrics.
+                val replaceable = !have ||
+                    stored?.provider == providerName ||
+                    !com.shiny.music.lyrics.LyricsClassifier.hasTimeTags(stored?.lyrics.orEmpty()) ||
+                    com.shiny.music.lyrics.LyricsClassifier.hasTimeTags(text)
                 if (!replaceable) continue
                 database.withTransaction {
                     upsert(com.shiny.music.db.entities.LyricsEntity(id = id, lyrics = text, provider = providerName))
@@ -358,6 +383,14 @@ constructor(
                 saved++
             }
         }
+        val legacy = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) android.os.Environment.isExternalStorageLegacy() else true
+        val allFiles = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && android.os.Environment.isExternalStorageManager()
+        remember.putString(
+            "_report",
+            "Last scan: ${ids.size} songs in $folders folders, $filesFound .lrc files found, $paired paired, " +
+                "$saved saved, $unreadable unreadable, $notListable folders not listable. " +
+                "Storage access: legacy=$legacy, all files=$allFiles",
+        )
         remember.apply()
         Timber.tag(TAG).d("Lyrics files: %d songs paired and saved", saved)
         saved

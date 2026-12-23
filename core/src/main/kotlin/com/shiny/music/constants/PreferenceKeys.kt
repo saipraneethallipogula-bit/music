@@ -111,6 +111,8 @@ enum class AudioQuality(val targetBitrate: Int?, val label: String, val approxKb
 }
 
 val ArtworkQualityKey = stringPreferencesKey("artworkQuality")
+/** On: a song on the device takes its lyrics from the .lrc file beside it. Off: from online providers. */
+val LocalLyricsFromFileKey = booleanPreferencesKey("localLyricsFromFile")
 
 /**
  * How large a cover the app asks for. [maxPx] is a ceiling, never an upscale. [AUTO] has no size of
