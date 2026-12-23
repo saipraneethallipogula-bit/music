@@ -20,8 +20,11 @@ object LocalLrcReader {
     fun isLocalId(mediaId: String): Boolean = mediaId.startsWith("content://")
 
     /** Every `.lrc` file in [dir]. */
-    fun lrcFilesIn(dir: File): List<File> =
-        dir.listFiles { f -> f.isFile && f.name.endsWith(".lrc", ignoreCase = true) }?.toList().orEmpty()
+    fun lrcFilesIn(dir: File): List<File> = lrcFilesOrNull(dir).orEmpty()
+
+    /** Like [lrcFilesIn], but null when the folder cannot be listed at all (no storage access). */
+    fun lrcFilesOrNull(dir: File): List<File>? =
+        dir.listFiles { f -> f.isFile && f.name.endsWith(".lrc", ignoreCase = true) }?.toList()
 
     /** The text of one `.lrc` file, or null when it is unreadable, empty or too big. */
     fun readFile(file: File): String? = runCatching {

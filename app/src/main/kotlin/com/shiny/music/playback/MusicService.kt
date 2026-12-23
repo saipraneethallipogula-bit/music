@@ -947,7 +947,12 @@ class MusicService :
             val recheckLocal = stored != null &&
                 stored.lyrics == LyricsEntity.LYRICS_NOT_FOUND &&
                 lyricsRechecked.add(mediaMetadata.id)
-            if (stored == null || recheck || recheckLocal) {
+            // Switch under Data Saver turned off: a song on the device stops using its .lrc lyrics
+            // and gets online ones, once per app session.
+            val dropLocalFile = isLocalSong && stored?.provider == com.shiny.music.lyrics.LocalLrcReader.PROVIDER_NAME &&
+                !(dataStore.data.first()[com.shiny.music.constants.LocalLyricsFromFileKey] ?: true) &&
+                lyricsRechecked.add(mediaMetadata.id)
+            if (stored == null || recheck || recheckLocal || dropLocalFile) {
 
                 val metadataForLookup = if (mediaMetadata.duration > 0) mediaMetadata else {
                     val playerDuration = withContext(Dispatchers.Main) {
@@ -963,7 +968,8 @@ class MusicService :
                     LyricsPick.looksSynced(found) && LyricsPick.hasRealTimings(found) &&
                     LyricsPick.fitsRecording(found, metadataForLookup.duration)
                 val recovered = recheckLocal && found.isNotBlank() && found != LyricsEntity.LYRICS_NOT_FOUND
-                if (stored == null || better || recovered) {
+                val replacedFile = dropLocalFile && found.isNotBlank() && found != LyricsEntity.LYRICS_NOT_FOUND
+                if (stored == null || better || recovered || replacedFile) {
                     database.query {
                         upsert(
                             LyricsEntity(

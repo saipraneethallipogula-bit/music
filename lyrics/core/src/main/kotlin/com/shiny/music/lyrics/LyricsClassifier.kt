@@ -14,13 +14,19 @@ object LyricsClassifier {
     /** `[mm:ss]`, `[mm:ss.xx]`, `[mm:ss.xxx]` or `[mm:ss:xx]`. Header tags such as `[ti:...]` don't match. */
     val TimeTag = Regex("""\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?]""")
 
+    /** Some tools write `[mm:ss,xx]`; the parser reads `[mm:ss.xx]`. */
+    private val CommaTag = Regex("""\[(\d{1,3}):(\d{2}),(\d{1,3})]""")
+
     /**
      * Lyrics text ready to parse: no byte-order mark or zero-width characters, and no title or
      * credit lines in front of the first `[` line. A file that opens with a line of text is
      * otherwise taken for plain lyrics, and loses its highlighting.
      */
     fun clean(raw: String): String {
-        val text = raw.replace("\uFEFF", "").replace("\u200B", "").replace("\u200E", "").trim()
+        val text = CommaTag.replace(
+            raw.replace("\uFEFF", "").replace("\u200B", "").replace("\u200E", "").trim(),
+            "[\$1:\$2.\$3]",
+        )
         if (text.startsWith("[")) return text
         val lines = text.lines()
         val first = lines.indexOfFirst { it.trimStart().startsWith("[") && TimeTag.containsMatchIn(it) }
