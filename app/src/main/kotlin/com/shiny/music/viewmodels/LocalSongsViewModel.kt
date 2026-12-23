@@ -74,7 +74,12 @@ constructor(
         if (_scanState.value.isScanning) return
         viewModelScope.launch(Dispatchers.IO) {
             val stale = runCatching { localSongScanner.needsScan(scanConfig) }.getOrDefault(false)
-            if (stale) scan(scanConfig, automatic = true)
+            if (stale) {
+                scan(scanConfig, automatic = true)
+            } else {
+                // New or changed .lrc files do not change the audio index, so pair them here.
+                runCatching { localSongScanner.indexLyrics() }
+            }
         }
     }
 

@@ -1494,7 +1494,11 @@ class MainActivity : ComponentActivity() {
             runCatching {
                 val scanner = localSongScanner.get()
                 val config = com.shiny.music.localmedia.currentLocalScanConfig()
-                if (scanner.needsScan(config)) scanner.scanDevice(config, automatic = true)
+                if (scanner.needsScan(config)) {
+                    scanner.scanDevice(config, automatic = true)
+                } else {
+                    scanner.indexLyrics()
+                }
             }.onFailure { Timber.tag("LocalLibrary").w(it, "Background library check failed") }
         }
     }
@@ -1504,7 +1508,11 @@ class MainActivity : ComponentActivity() {
             runCatching {
                 val scanner = localSongScanner.get()
                 val config = com.shiny.music.localmedia.currentLocalScanConfig()
-                if (scanner.needsScan(config)) scanner.scanDevice(config, automatic = true)
+                if (scanner.needsScan(config)) {
+                    scanner.scanDevice(config, automatic = true)
+                } else {
+                    scanner.indexLyrics()
+                }
             }.onFailure { Timber.tag("LocalLibrary").w(it, "Library refresh failed") }
         }
     }

@@ -1,7 +1,12 @@
 package com.shiny.music.ui.liquid.player
 
 import androidx.activity.compose.BackHandler
+import com.shiny.music.LocalDatabase
+import com.shiny.music.LocalSyncUtils
+import timber.log.Timber
 import androidx.compose.animation.core.Animatable
+import com.shiny.music.lyrics.LyricsClassifier
+import com.shiny.music.lyrics.LyricsKind
 import com.shiny.music.ui.liquid.player.styles.ring.ExpressiveLyrics
 import com.shiny.music.ui.liquid.player.styles.ring.LocalRingShowing
 import com.shiny.music.ui.liquid.player.styles.ring.rememberLivePosition
@@ -138,6 +143,21 @@ internal fun ReelsPlayer(sheet: BottomSheetState, navController: NavController, 
     val currentSong by playerConnection.currentSong.collectAsState()
     val lyricsEntity by playerConnection.currentLyrics.collectAsState()
     val liked = currentSong?.song?.liked == true
+    val database = LocalDatabase.current
+    val syncUtils = LocalSyncUtils.current
+    // Likes the way the song menu does: update the saved song, then sync it. The playing song's own
+    // row is used, and every step is logged, so a failure shows in Settings → Content → Playback logs.
+    val onLike: () -> Unit = {
+        val song = currentSong?.song
+        if (song == null) {
+            Timber.tag("ReelsLike").w("Like tapped, but there is no current song yet")
+        } else {
+            val toggled = song.toggleLike()
+            database.query { update(toggled) }
+            syncUtils.likeSong(toggled)
+            Timber.tag("ReelsLike").i("Like %s: %s -> %s", song.id, song.liked, toggled.liked)
+        }
+    }
     val neighbours = rememberQueueNeighbours(playerConnection)
     val showVolume by rememberPreference(LiquidPrefs.ShowVolume, true)
     val highlightPref by rememberPreference(LiquidPrefs.LyricHighlight, "")
@@ -471,7 +491,7 @@ internal fun ReelsPlayer(sheet: BottomSheetState, navController: NavController, 
                             icon = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                             label = stringResource(if (liked) R.string.liked else R.string.like),
                             iconSize = 20.dp,
-                            onClick = { playerConnection.toggleLike() },
+                            onClick = onLike,
                         )
                         Spacer(Modifier.width(4.dp))
                         StageGlassButton(
@@ -595,18 +615,26 @@ private fun ReelsLyricsPreview(
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val notFound = com.shiny.music.db.entities.LyricsEntity.LYRICS_NOT_FOUND
-    val hasText = raw != null && raw.isNotBlank() && raw != notFound
-    val synced = hasText && raw!!.contains(SyncedTag)
-    val lines = remember(raw) {
-        if (synced) {
-            LyricsUtils.parseLyrics(raw!!).filter { it.text.isNotBlank() }.sortedBy { it.time }
+    // One rule for every song, local or online: word timings, else line timings, else plain text.
+    val cleaned = remember(raw) { raw?.let { LyricsClassifier.clean(it) } }
+    val kind = remember(cleaned) { LyricsClassifier.classify(cleaned) }
+    val lines = remember(cleaned, kind) {
+        if (kind == LyricsKind.WORD || kind == LyricsKind.LINE) {
+            LyricsUtils.parseLyrics(cleaned.orEmpty()).filter { it.text.isNotBlank() }.sortedBy { it.time }
         } else {
             emptyList()
         }
     }
-    val plain = remember(raw) {
-        if (hasText && !synced) raw!!.lines().map { it.trim() }.filter { it.isNotEmpty() }.take(5) else emptyList()
+    // For the Playback logs: what was read, so a highlight that stops partway can be traced.
+    LaunchedEffect(cleaned, kind) {
+        val total = cleaned.orEmpty().lines().count { it.isNotBlank() }
+        Timber.tag("LyricsParse").i(
+            "kind=%s fileLines=%d parsed=%d first=%dms last=%dms",
+            kind, total, lines.size, lines.firstOrNull()?.time ?: -1L, lines.lastOrNull()?.time ?: -1L,
+        )
+    }
+    val plain = remember(cleaned, kind) {
+        if (kind == LyricsKind.PLAIN) cleaned.orEmpty().lines().map { it.trim() }.filter { it.isNotEmpty() }.take(5) else emptyList()
     }
 
     // A lookup that never answers (offline, say) turns into "unavailable" instead of waiting forever.
@@ -642,12 +670,11 @@ private fun ReelsLyricsPreview(
         }
 
         lines.isNotEmpty() -> {
-            val hasRealWords = remember(lines) { lines.any { !it.words.isNullOrEmpty() } }
-            val wordFill = when (highlightPref) {
-                "word" -> true
+            // Word fill only for lyrics that carry word timings; line-timed lyrics light the whole line.
+            val wordFill = kind == LyricsKind.WORD && when (highlightPref) {
                 "line" -> false
-                "auto" -> hasRealWords
-                else -> legacyWord && hasRealWords
+                "word", "auto" -> true
+                else -> legacyWord
             }
             val position = positionProvider()
             val index = LyricsUtils.findCurrentLineIndex(lines, position)
@@ -705,7 +732,6 @@ private fun ReelsLyricsNote(text: String, modifier: Modifier) {
     }
 }
 
-private val SyncedTag = Regex("\\[\\d+:\\d+")
 
 private enum class LineState { Far, Near, Current }
 

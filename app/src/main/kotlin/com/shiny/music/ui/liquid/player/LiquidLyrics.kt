@@ -154,15 +154,18 @@ fun LiquidLyricsPane(
             }
 
             else -> {
-                val synced = remember(raw) { raw.startsWith("[") && SyncedTagRegex.containsMatchIn(raw) }
-                val immediate = remember(raw, synced) {
-                    if (raw.length <= 512) parseLyricsForPane(raw, synced) else null
+                // Stored text from older builds may open with a title line or a BOM; clean it the
+                // same way the lookup does, so a timed file is not taken for plain text.
+                val cleaned = remember(raw) { com.shiny.music.lyrics.LyricsClassifier.clean(raw) }
+                val synced = remember(cleaned) { com.shiny.music.lyrics.LyricsClassifier.hasTimeTags(cleaned) }
+                val immediate = remember(cleaned, synced) {
+                    if (cleaned.length <= 512) parseLyricsForPane(cleaned, synced) else null
                 }
-                val parsed by produceState(initialValue = immediate, raw, synced) {
+                val parsed by produceState(initialValue = immediate, cleaned, synced) {
                     if (immediate != null) {
                         value = immediate
                     } else {
-                        value = withContext(Dispatchers.Default) { parseLyricsForPane(raw, synced) }
+                        value = withContext(Dispatchers.Default) { parseLyricsForPane(cleaned, synced) }
                     }
                 }
                 val resolved = parsed
@@ -198,6 +201,9 @@ internal fun RequestLyricsIfMissing(metadata: MediaMetadata?, lyricsEntity: Lyri
     val database = LocalDatabase.current
     val scope = rememberCoroutineScope()
     LaunchedEffect(metadata?.id, lyricsEntity) {
+        // A song on the device gets its lyrics from the library scan and from the playback service,
+        // never from here: two fetches racing each other could overwrite good lyrics with worse.
+        if (metadata != null && com.shiny.music.lyrics.LocalLrcReader.isLocalId(metadata.id)) return@LaunchedEffect
         // A song saved as "no lyrics" gets another look: a local one each time (its .lrc may have
         // been added), any other once per app session (a provider may have failed or been slow).
         val retryLocal = metadata != null && lyricsEntity != null &&

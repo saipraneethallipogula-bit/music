@@ -19,12 +19,23 @@ object LocalLrcReader {
 
     fun isLocalId(mediaId: String): Boolean = mediaId.startsWith("content://")
 
+    /** Every `.lrc` file in [dir]. */
+    fun lrcFilesIn(dir: File): List<File> =
+        dir.listFiles { f -> f.isFile && f.name.endsWith(".lrc", ignoreCase = true) }?.toList().orEmpty()
+
+    /** The text of one `.lrc` file, or null when it is unreadable, empty or too big. */
+    fun readFile(file: File): String? = runCatching {
+        if (!file.canRead() || file.length() !in 1..MAX_BYTES) null
+        else decode(file.readBytes()).takeIf { it.isNotBlank() }
+    }.getOrNull()
+
     fun read(context: Context, mediaId: String, title: String?, artist: String?): String? {
         if (!isLocalId(mediaId)) return null
         return runCatching {
             val audio = audioFile(context, mediaId) ?: return null
             val dir = audio.parentFile ?: return null
-            val file = pickLrc(dir, audio.nameWithoutExtension, title, artist) ?: return null
+            val file = pickLrc(dir, audio.nameWithoutExtension, title, artist) ?: folderMatch(dir, audio, mediaId, title, artist)
+                ?: return null
             decode(file.readBytes()).takeIf { it.isNotBlank() }
         }.getOrNull()
     }
@@ -56,6 +67,20 @@ object LocalLrcReader {
             .minWithOrNull(compareBy<Pair<Int, File>> { it.first }.thenByDescending { it.second.lastModified() })
             ?.second
     }
+
+    /** One-off fallback for a song the library scan has not paired yet: match its whole folder. */
+    private fun folderMatch(dir: File, audio: File, mediaId: String, title: String?, artist: String?): File? {
+        val lrc = lrcFilesIn(dir).filter { it.canRead() && it.length() in 1..MAX_BYTES }
+        if (lrc.isEmpty()) return null
+        val songs = dir.listFiles { f -> f.isFile && f.extension.lowercase() in AUDIO_EXTENSIONS }.orEmpty()
+            .map { f ->
+                if (f == audio) LocalLrcMatcher.Song(mediaId, f.nameWithoutExtension, title, artist)
+                else LocalLrcMatcher.Song(f.absolutePath, f.nameWithoutExtension, null, null)
+            }
+        return LocalLrcMatcher.match(songs, lrc)[mediaId]
+    }
+
+    private val AUDIO_EXTENSIONS = setOf("mp3", "m4a", "flac", "wav", "ogg", "opus", "aac", "wma", "mka", "amr")
 
     private val SEPARATORS = charArrayOf('_', '-', '.', '(', '[')
 
