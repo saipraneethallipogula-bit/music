@@ -50,7 +50,7 @@ Built with Kotlin and Jetpack Compose. Real glass blur needs Android 12 or newer
 
 **Appearance**
 - A Light, Dark or Automatic theme choice.
-- On Android 10 and 11: tint, opacity and an edge highlight for surfaces, and an optional blurred-artwork backdrop. Nothing changes until one is chosen.
+- On phones older than Android 12: tint, opacity and an edge highlight for surfaces, and an optional blurred-artwork backdrop. Nothing changes until one is chosen.
 
 **Other**
 - Settings → More settings: Now Playing (with lyrics), Playback, Content & lyrics and Advanced, which the app already contained but could not reach. They are also found by Settings search.
@@ -71,7 +71,7 @@ Built with Kotlin and Jetpack Compose. Real glass blur needs Android 12 or newer
 
 ## Fixed
 
-- A crash on Android 12 and older when opening "Edit player" (a missing graphics constant).
+- A crash on Android 11 and older when opening "Edit player" (a missing graphics constant).
 - A crash on Android 12 and older in the Poster 2 player (a shader that needs Android 13).
 
 ## Known gaps
