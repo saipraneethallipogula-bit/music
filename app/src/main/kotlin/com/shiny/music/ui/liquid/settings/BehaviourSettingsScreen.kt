@@ -45,6 +45,7 @@ fun BehaviourSettingsScreen(navController: NavController) {
     var audioQualityName by rememberPreference(AudioQualityKey, AudioQuality.OPUS.name)
     var artworkQualityName by rememberPreference(ArtworkQualityKey, ArtworkQuality.AUTO.name)
     var localLyricsFromFile by rememberPreference(com.shiny.music.constants.LocalLyricsFromFileKey, true)
+    var lockScreenPlayer by rememberPreference(com.shiny.music.constants.LockScreenPlayerKey, true)
     var skipSilence by rememberPreference(SkipSilenceKey, false)
     var historySeconds by rememberPreference(HistoryDuration, 30f)
     var skipOnError by rememberPreference(AutoSkipNextOnErrorKey, true)
@@ -123,6 +124,13 @@ fun BehaviourSettingsScreen(navController: NavController) {
                         },
                     )
                 }
+                SettingsToggleRow(
+                    title = "Player on the lock screen",
+                    subtitle = "While music plays, waking the phone shows the full-screen player with lyrics and buttons. " +
+                        "Newer Android versions may ask you to allow full-screen notifications for this app",
+                    checked = lockScreenPlayer,
+                    onCheckedChange = { lockScreenPlayer = it },
+                )
                 SettingsToggleRow(
                     title = "Skip silence",
                     subtitle = "Jump over quiet gaps in a song",

@@ -33,8 +33,9 @@ Built with Kotlin and Jetpack Compose. Real glass blur needs Android 12 or newer
 - Swipe up for the next song, swipe down for the previous one (the same next/previous functions as before). Tap to play or pause, with a brief play/pause symbol.
 - Title and artist at the bottom. Tap the artist to open the artist page. Like and Queue sit beside the title, above the seek bar.
 - A collapsible volume slider under the seek bar, with Cast next to it. The three-dots menu is at the top right and includes Start radio. A chevron at the top left closes the player, because swiping down now means "previous".
-- Lyrics block in the top half: previous, current and next lines (five lines in the later version), left-aligned, with the current line highlighted and scrolling on its own. Tap it to open Shiny's own full lyrics page. Plain lyrics show without highlighting, and "Lyrics unavailable" shows when nothing exists.
+- Lyrics block in the top half: five lines (the current one highlighted), left-aligned, with the current line highlighted and scrolling on its own. Tap it to open Shiny's own full lyrics page. Plain lyrics show without highlighting, and "Lyrics unavailable" shows when nothing exists.
 - Optional floating lyrics (Poster 2 style) and a "Reels player" switch under Now Playing → Controls to go back to the old players.
+- **Lock screen player:** with music playing, waking the locked phone opens the same player full screen over the lock screen, with lyrics and Previous / Play-Pause / Next buttons instead of swiping. It starts through a full-screen notification, so newer Android versions may ask you to allow full-screen notifications for this app. Switch: App Behaviour → Player on the lock screen. The phone's own lock-screen media controls are not replaced.
 
 **Audio and data**
 - App Behaviour → **Bitrate**: Data saver, Low, Normal, High, Maximum and Auto, each with an estimate of data used per hour.
@@ -59,7 +60,9 @@ Built with Kotlin and Jetpack Compose. Real glass blur needs Android 12 or newer
 
 ## Changed
 
-- Data Saver no longer forces a lower audio quality. It only turns off preloading, animated covers and videos. Bitrate controls the quality. Downloads stay at best quality.
+- Data Saver does not touch the audio quality (it never did in Shiny, which had one quality only). It turns off preloading, animated covers and videos, and with Artwork quality on Auto it picks smaller covers. Bitrate alone controls the audio quality.
+- Downloads follow the Bitrate setting while on mobile data and take the best stream on Wi-Fi (Shiny always took the best).
+- Stream links saved from an earlier session under a different bitrate are no longer reused, which could make a song play at the old bitrate.
 - A song's last lyric word now finishes filling before the next line.
 - A "no lyrics" result saved while offline is no longer kept, so the song is tried again.
 - The README opens with this notice and no longer carries Shiny's download buttons and release badges.
@@ -80,6 +83,7 @@ Built with Kotlin and Jetpack Compose. Real glass blur needs Android 12 or newer
 - Some playlist songs can start the wrong song, and some songs stay unplayable. This looks like YouTube restrictions and has not been fixed.
 - Choosing several content languages at once is not supported.
 - The "Soft" player look still cannot be selected, as in Shiny 1.3.3.
+- Audio data use also includes cover art, lyrics and the home feed, which Bitrate does not change. Artwork quality and Data Saver reduce the covers.
 
 ## Building
 

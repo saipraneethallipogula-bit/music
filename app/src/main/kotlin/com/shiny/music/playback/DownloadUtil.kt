@@ -75,6 +75,7 @@ constructor(
     private val connectivityManager = context.getSystemService<ConnectivityManager>()!!
     private val downloadQuality by enumPreference(context, com.shiny.music.constants.DownloadQualityKey, com.shiny.music.constants.DownloadQuality.YOUTUBE)
     private val ipVersion by enumPreference(context, IpVersionKey, IpVersion.AUTO)
+    private val streamQuality by enumPreference(context, AudioQualityKey, AudioQuality.OPUS)
     private val songUrlCache = HashMap<String, Pair<String, Long>>()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -117,7 +118,9 @@ constructor(
             val playbackData = runBlocking(Dispatchers.IO) {
                 YTPlayerUtils.playerResponseForPlayback(
                     videoId = mediaId,
-                    audioQuality = com.shiny.music.constants.AudioQuality.OPUS,
+                    // On mobile data a download follows the Bitrate setting, so saving songs does not undo it;
+                    // on Wi-Fi it takes the best stream.
+                    audioQuality = if (connectivityManager.isActiveNetworkMetered) streamQuality else AudioQuality.OPUS,
                     connectivityManager = connectivityManager
                 )
             }.getOrThrow()
