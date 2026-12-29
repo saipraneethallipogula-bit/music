@@ -803,10 +803,18 @@ class MusicService :
         scope.launch(Dispatchers.IO) {
             val restored = urlStore.restore()
 
-            restored.forEach { (key, entry) -> songUrlCache.putIfAbsent(key, entry) }
+            // A URL saved under another bitrate would be taken as the song's "locked" quality, and the
+            // Bitrate setting would be ignored for it, so only the current bitrate's URLs come back.
+            val currentQuality = runCatching { audioQuality.name }.getOrNull()
+            restored.forEach { (key, entry) ->
+                if (currentQuality == null || key.endsWith("_$currentQuality")) songUrlCache.putIfAbsent(key, entry)
+            }
             Timber.tag(TAG).d("Restored ${restored.size} stream URLs from disk")
         }
         PlaybackPrewarm.target = prewarmTarget
+        androidx.core.content.ContextCompat.registerReceiver(
+            this, lockScreenReceiver, IntentFilter(Intent.ACTION_SCREEN_ON), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         playerVolume = MutableStateFlow(restorePlayerVolume(cachedInitialPlayerVolume))
 
         scope.launch {
@@ -3876,7 +3884,57 @@ class MusicService :
         }
     }
 
+    /**
+     * When the screen is switched on while music plays and the phone is locked, the full-screen reels
+     * player is opened over the lock screen (the switch is in App Behaviour). It starts through a
+     * full-screen-intent notification, the one way Android lets a background app open a screen there.
+     */
+    private val lockScreenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: Intent?) {
+            scope.launch(Dispatchers.IO) {
+                val enabled = dataStore.data.first()[com.shiny.music.constants.LockScreenPlayerKey] ?: true
+                if (!enabled) return@launch
+                val playing = withContext(Dispatchers.Main) { player.isPlaying }
+                val locked = getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
+                if (playing && locked) showLockScreenPlayer()
+            }
+        }
+    }
+
+    private fun showLockScreenPlayer() = runCatching {
+        val manager = getSystemService(NotificationManager::class.java) ?: return@runCatching
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(
+                NotificationChannel("lock_screen_player", "Lock screen player", NotificationManager.IMPORTANCE_HIGH).apply {
+                    setSound(null, null)
+                    enableVibration(false)
+                    setShowBadge(false)
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                },
+            )
+        }
+        val open = PendingIntent.getActivity(
+            this, 4210,
+            Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra("lock_player", true),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(this, "lock_screen_player")
+            .setSmallIcon(R.drawable.music_note)
+            .setContentTitle("Now playing")
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setTimeoutAfter(4000)
+            .setFullScreenIntent(open, true)
+            .setContentIntent(open)
+            .build()
+        manager.notify(4210, notification)
+    }.onFailure { Timber.tag(TAG).w(it, "Lock screen player could not start") }
+
     override fun onDestroy() {
+        runCatching { unregisterReceiver(lockScreenReceiver) }
         isRunning = false
         if (PlaybackPrewarm.target === prewarmTarget) PlaybackPrewarm.target = null
         likelyJob?.cancel()

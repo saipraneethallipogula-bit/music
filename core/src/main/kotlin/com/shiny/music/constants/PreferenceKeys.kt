@@ -112,6 +112,8 @@ enum class AudioQuality(val targetBitrate: Int?, val label: String, val approxKb
 
 val ArtworkQualityKey = stringPreferencesKey("artworkQuality")
 /** On: a song on the device takes its lyrics from the .lrc file beside it. Off: from online providers. */
+/** Shows the full-screen player over the lock screen while music plays. */
+val LockScreenPlayerKey = booleanPreferencesKey("lockScreenPlayer")
 val LocalLyricsFromFileKey = booleanPreferencesKey("localLyricsFromFile")
 
 /**

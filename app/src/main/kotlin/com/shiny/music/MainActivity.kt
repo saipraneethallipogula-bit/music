@@ -96,6 +96,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.zIndex
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
@@ -388,6 +389,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        leaveLockPlayer()
         if (serviceBound) {
             unbindService(serviceConnection)
             serviceBound = false
@@ -396,6 +398,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        runCatching { unregisterReceiver(unlockReceiver) }
         super.onDestroy()
 
         if (launchArtVisible) {
@@ -405,11 +408,41 @@ class MainActivity : ComponentActivity() {
 
     }
 
+    /** True while the full-screen reels player is shown over the lock screen. */
+    private val lockPlayer = androidx.compose.runtime.mutableStateOf(false)
+
+    private val unlockReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: Intent?) = leaveLockPlayer()
+    }
+
+    private fun enterLockPlayer(intent: Intent?) {
+        if (intent?.getBooleanExtra("lock_player", false) != true) return
+        if (android.os.Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(true)
+        } else {
+            @Suppress("DEPRECATION")
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+        }
+        lockPlayer.value = true
+    }
+
+    private fun leaveLockPlayer() {
+        if (!lockPlayer.value) return
+        lockPlayer.value = false
+        if (android.os.Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(false)
+        } else {
+            @Suppress("DEPRECATION")
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
 
         super.onNewIntent(intent)
 
         setIntent(intent)
+        enterLockPlayer(intent)
 
         if (!newIntentListenerRegistered) {
             pendingIntent = intent
@@ -434,6 +467,7 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
+
 
         val splashScreen = installSplashScreen()
 
@@ -490,6 +524,10 @@ class MainActivity : ComponentActivity() {
         }
 
         super.onCreate(savedInstanceState)
+        ContextCompat.registerReceiver(
+            this, unlockReceiver, android.content.IntentFilter(Intent.ACTION_USER_PRESENT), ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        enterLockPlayer(intent)
 
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { downloadUtil.get() }
         scheduleLocalLibraryCheck()
@@ -890,6 +928,23 @@ class MainActivity : ComponentActivity() {
                 )
 
                 val playerExpansionState = rememberPlayerExpansionState(playerBottomSheetState)
+
+                // Over the lock screen: the reels player fills the screen, with buttons and no swiping.
+                if (lockPlayer.value) {
+                    val lockSheet = rememberBottomSheetState(
+                        dismissedBound = 0.dp,
+                        collapsedBound = 0.dp,
+                        expandedBound = maxHeight,
+                    )
+                    LaunchedEffect(Unit) { lockSheet.expandSoft() }
+                    Box(Modifier.fillMaxSize().zIndex(100f).background(Color.Black)) {
+                        com.shiny.music.ui.liquid.player.ReelsPlayer(
+                            sheet = lockSheet,
+                            navController = navController,
+                            lockScreen = true,
+                        )
+                    }
+                }
 
                 val liveMediaMetadata by (playerConnection?.mediaMetadata?.collectAsState()
                     ?: remember { mutableStateOf(null) })

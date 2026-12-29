@@ -60,6 +60,10 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -129,7 +133,13 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun ReelsPlayer(sheet: BottomSheetState, navController: NavController, swipeAnywhere: Boolean = true) {
+internal fun ReelsPlayer(
+    sheet: BottomSheetState,
+    navController: NavController,
+    swipeAnywhere: Boolean = true,
+    /** Shown over the lock screen: no swipe to change songs, transport buttons instead, no menus. */
+    lockScreen: Boolean = false,
+) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val context = LocalContext.current
     val menuState = LocalMenuState.current
@@ -266,7 +276,7 @@ internal fun ReelsPlayer(sheet: BottomSheetState, navController: NavController, 
             CompositionLocalProvider(LocalViewConfiguration provides slowHold) {
                 VerticalPager(
                     state = pager,
-                    userScrollEnabled = !framing && !queueOpen && !lyricsOpen && (canPrevious || canNext),
+                    userScrollEnabled = !lockScreen && !framing && !queueOpen && !lyricsOpen && (canPrevious || canNext),
                     beyondViewportPageCount = 1,
                     modifier = Modifier
                         .fillMaxSize()
@@ -369,8 +379,8 @@ internal fun ReelsPlayer(sheet: BottomSheetState, navController: NavController, 
             modifier = Modifier.fillMaxSize(),
         ) {
             Box(Modifier.fillMaxSize()) {
-                // Top bar: close at the left, the song menu at the right.
-                Box(
+                // Top bar: close at the left, the song menu at the right (not over the lock screen).
+                if (!lockScreen) Box(
                     Modifier
                         .align(Alignment.TopStart)
                         .padding(top = statusTop + 6.dp, start = 12.dp),
@@ -382,7 +392,7 @@ internal fun ReelsPlayer(sheet: BottomSheetState, navController: NavController, 
                         onClick = { sheet.collapseSoft() },
                     )
                 }
-                Box(
+                if (!lockScreen) Box(
                     Modifier
                         .align(Alignment.TopEnd)
                         .padding(top = statusTop + 6.dp, end = 12.dp),
@@ -479,7 +489,7 @@ internal fun ReelsPlayer(sheet: BottomSheetState, navController: NavController, 
                                     indication = null,
                                 ) {
                                     // Same as the original player: close it, then open the first artist's page.
-                                    metadata?.artists?.firstOrNull()?.id?.let { id ->
+                                    metadata?.artists?.firstOrNull()?.id?.takeIf { !lockScreen }?.let { id ->
                                         sheet.collapseSoft()
                                         navController.navigate("artist/$id")
                                     }
@@ -511,6 +521,34 @@ internal fun ReelsPlayer(sheet: BottomSheetState, navController: NavController, 
                         },
                     )
                     Spacer(Modifier.height(10.dp))
+                    if (lockScreen) {
+                        // Over the lock screen the songs change with these buttons, not by swiping.
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            StageGlassButton(
+                                icon = Icons.Rounded.SkipPrevious,
+                                label = "Previous",
+                                iconSize = 28.dp,
+                                onClick = { if (canPrevious) playerConnection.seekToPrevious() },
+                            )
+                            StageGlassButton(
+                                icon = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                label = if (isPlaying) "Pause" else "Play",
+                                iconSize = 32.dp,
+                                onClick = { playerConnection.togglePlayPause() },
+                            )
+                            StageGlassButton(
+                                icon = Icons.Rounded.SkipNext,
+                                label = "Next",
+                                iconSize = 28.dp,
+                                onClick = { if (canNext) playerConnection.seekToNext() },
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (showVolume) {
                             StageGlassButton(
